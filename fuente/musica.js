@@ -156,7 +156,7 @@ function soloAcordes(l) {
 const PARTE = /^\s*(intro(?:ducci[oó]n)?|versos?|estrofa|coro|estribillo|puente|final|solo|interludio|outro|pre-?coro|verse|chorus|pre-?chorus|bridge|refr[aã]o|pr[eé]-?refr[aã]o|(?:primeira|segunda|terceira|quarta) parte|ponte)\b\s*(?:\d+|[IVX]+|[A-D])?\s*(?:\(.{1,12}\)|x\s?\d)?\s*:?\s*$/i;
 const PARTE_AC = /^\s*(intro|coro|estribillo|verso|puente|solo|final|outro|interludio|chorus|verse|bridge)\s*\d?\s*:?\s+(.+)$/i;
 export function parse(x) {
-  const L = String(x).replace(/\r/g, '').replace(/ /g, ' ').replace(/\t/g, '    ').split('\n'), o = [], meta = {};
+  const L = String(x).replace(/[\u200b-\u200d\u2060\ufeff]/g, '').replace(/\r/g, '').replace(/ /g, ' ').replace(/\t/g, '    ').split('\n'), o = [], meta = {};
   for (let i = 0; i < L.length; i++) {
     let l = L[i], m;
     if ((m = /^\s*\{\s*([\w-]+)\s*:?\s*(.*?)\s*\}\s*$/.exec(l))) {

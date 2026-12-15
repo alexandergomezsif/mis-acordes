@@ -42,3 +42,4 @@ test('une bibliotecas: gana lo reciente y respeta borrados', () => {
   const x = M.une(A, B), y = M.une(B, A); a.deepEqual(x.songs.map(s => s.id).sort(), ['1', '3']); a.equal(x.songs.find(s => s.id === '1').t, 'nuevo'); a.deepEqual(x.sets[0].ids, ['1']); a.deepEqual(new Set(x.songs.map(s => s.id)), new Set(y.songs.map(s => s.id)));
 });
 test('enlaces de YouTube', () => { a.equal(M.ytId('https://www.youtube.com/watch?list=1&v=abcdefghijk'), 'abcdefghijk'); a.equal(M.ytId('https://youtu.be/abcdefghijk?si=1'), 'abcdefghijk'); a.equal(M.ytId('https://mal.com/watch?v=abcdefghijk'), null); });
+test('ignora los caracteres invisibles de Cifra Club', () => { const r = M.parse('\u200bAm        E\n\u200buna frase de prueba\n\n\u200bCORO:\n\n\u200b  Dm\n\u200botra frase'); a.deepEqual(M.chordsOf(r.x), ['Am', 'E', 'Dm']); a.equal(M.secs(r.x)[1].n, 'CORO'); });

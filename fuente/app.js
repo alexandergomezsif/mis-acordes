@@ -217,6 +217,28 @@ function prev() {
   return r;
 }
 const KOK = k => M.KEYS.includes(k);
+// Saca la canción del HTML de una página: sirve al copiar la página entera o el código desde F12.
+// DOMParser no ejecuta nada de lo que recibe.
+function deHtml(h) {
+  const d = new DOMParser().parseFromString(h, 'text/html');
+  d.querySelectorAll('script,style').forEach(x => x.remove());
+  const texto = n => { let o = ''; const va = x => { for (const c of x.childNodes) { if (c.nodeType === 3) o += c.data; else if (c.nodeName === 'BR') o += '\n'; else if (c.nodeType === 1) { const b = /^(DIV|P|LI)$/.test(c.nodeName); if (b && o && !o.endsWith('\n')) o += '\n'; va(c); if (b && !o.endsWith('\n')) o += '\n'; } } }; va(n); return o; };
+  const n = x => M.chordsOf(M.parse(x).x).length, pres = [...d.querySelectorAll('pre')], el = pres.find(p => p.hasAttribute('data-chord-content')), todos = (el ? [el] : pres).map(texto);
+  const x = todos.sort((a, b) => n(b) - n(a))[0];
+  if (!x || !n(x)) return null;
+  pres.forEach(p => p.remove());
+  const k = /\b(?:Tono|Tom|Tonalidad|Key)\s*:\s*([A-G][#b]?m?)(?![\w#])/.exec(d.body.textContent)?.[1];
+  // Los enlaces de versiones llevan /autor/cancion/; de ahí salen el título y el autor.
+  const u = [...d.querySelectorAll('a[href]')].map(a => /^(?:https:\/\/www\.cifraclub\.com(?:\.br)?)?\/([a-z0-9-]+)\/([a-z0-9-]+)\/tabs[a-z-]*\/$/.exec(a.getAttribute('href'))).find(Boolean), bonito = t => t.replace(/-/g, ' ').replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const ti = u ? bonito(u[2]) : '';
+  return { x: (k ? `{key: ${k}}\n` : '') + x.replace(/^\s*\n/, ''), t: ti && ti[0] + ti.slice(1).toLowerCase(), a: u ? bonito(u[1]) : '' };
+}
+// Devuelve true si el contenido traía una canción en HTML.
+function pegaHtml(h) {
+  const r = h && /<pre[\s>]/i.test(h) ? deHtml(h) : null;
+  if (!r) return false;
+  $('ax').value = r.x; $('at').value ||= r.t; $('aa').value ||= r.a; manual = false; prev(); return true;
+}
 function nueva(t = '', a = '', x = '', src = null) { ed = null; origen = src; manual = false; $('addT').textContent = 'Pega una canción'; $('at').value = t; $('aa').value = a; $('ax').value = x; prev(); }
 function crea(r, t, a, key, src) {
   const s = { id: nid(), t: t || r.meta.t || 'Sin título', a: a || r.meta.a || '', x: r.x, key, bpm: r.meta.bpm || 90, lo: 50, hi: 64, n: 0, capo: 0, u: ahora() };
@@ -347,7 +369,7 @@ function equipos() {
   $('bkT').textContent = `Tienes ${cuantas(S.songs.length)} en este equipo. ` + (d < 0 ? 'Aún no has guardado un respaldo.' : d ? `Último respaldo: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Último respaldo: hoy.');
   $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = cx(); $('bu').value = S.bus; $('bc').value = S.clave;
   const app = location.href.split('#')[0];
-  $('bm').href = `javascript:${encodeURIComponent(`(()=>{const s=String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(p=>p.innerText).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}open(${JSON.stringify(app)}+'#importar='+encodeURIComponent(JSON.stringify({x:s.slice(0,40000),t:document.title,w:location.href})))})()`)}`;
+  $('bm').href = `javascript:${encodeURIComponent(`(()=>{const c=document.querySelector('pre[data-chord-content]'),k=/Ton[oa]m?:\\s*([A-G][#b]?m?)/.exec((document.querySelector('[data-chord-config]')||{}).textContent||'');const s=c?(k?'{key: '+k[1]+'}\\n':'')+c.innerText:String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(p=>p.innerText).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}open(${JSON.stringify(app)}+'#importar='+encodeURIComponent(JSON.stringify({x:s.slice(0,40000),t:document.title,w:location.href})))})()`)}`;
   const lista = !!navigator.serviceWorker?.controller;
   $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !('serviceWorker' in navigator) ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
 }
@@ -364,7 +386,7 @@ function route() {
   const h = location.hash.slice(1);
   if (h.startsWith('importar=')) {
     try {
-      const d = JSON.parse(decodeURIComponent(h.slice(9))), p = String(d.t || '').split(/\s*(?:[-–|:,(]|\sde\s)\s*/).filter(Boolean);
+      const d = JSON.parse(decodeURIComponent(h.slice(9))), p = M.tituloWeb(String(d.t || ''));
       nueva(p[0] || '', p[1] || '', String(d.x || ''), /^https?:\/\//.test(d.w) ? d.w : null); aviso('Revisa el título y el autor antes de guardar.');
     } catch { aviso('No pude leer la canción enviada.'); }
     history.replaceState(null, '', '#agregar');
@@ -388,7 +410,12 @@ const ON = {
   tap: () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2000) taps = []; taps = [...taps.slice(-7), t]; if (taps.length > 2) upd({ bpm: Math.max(40, Math.min(220, Math.round(60000 * (taps.length - 1) / (t - taps[0])))) }); },
   edit: () => { const s = song(); nueva(s.t, s.a, s.x); ed = s.id; $('addT').textContent = 'Editar canción'; go('agregar'); },
   bye: () => { const s = song(); if (!confirm(`¿Borrar "${s.t}"? También se quita de los repertorios.`)) return; S.del[s.id] = ahora(); S.songs = S.songs.filter(x => x !== s); S.sets.forEach(r => { if (r.ids.includes(s.id)) { r.ids = r.ids.filter(i => i !== s.id); r.u = ahora(); } }); D.borrar('audio', s.id).catch(() => { }); if (sala?.host && sala.id === s.id) cierra(); sano(); keep(); go('canciones'); },
-  save: guarda, clr: () => nueva(), paste: async () => { try { $('ax').value = await navigator.clipboard.readText(); manual = false; prev(); } catch { $('ax').focus(); aviso('Mantén pulsado el cuadro de texto y elige Pegar.'); } },
+  save: guarda, clr: () => nueva(), paste: async () => { try {
+    let h = '', t = '';
+    if (navigator.clipboard.read) for (const i of await navigator.clipboard.read()) { if (i.types.includes('text/html')) h = await (await i.getType('text/html')).text(); if (i.types.includes('text/plain')) t = await (await i.getType('text/plain')).text(); }
+    else t = await navigator.clipboard.readText();
+    if (!pegaHtml(t) && !pegaHtml(h)) { $('ax').value = t; manual = false; prev(); }
+  } catch { $('ax').focus(); aviso('Mantén pulsado el cuadro de texto y elige Pegar.'); } },
   pplay: suena, pdel: async () => { await D.borrar('audio', song().id); audioDe(song().id, true); }, semGo: () => { $('sem').value = song().n || 0; audU(); },
   pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); $('tools').classList.remove('open'); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lx: () => { rueda('lp', 'lroll', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
@@ -419,6 +446,7 @@ $('busq').addEventListener('keydown', e => {
 document.addEventListener('pointerdown', e => { if (!$('busq').contains(e.target)) cierraMenu(); });
 // Al abrir un resultado, la app queda lista en Agregar con el título, el autor y el enlace.
 $('menu').addEventListener('click', e => { const g = e.target.closest('.goo a.gs-title'), a = g || e.target.closest('a[data-web]'); if (!a) return; const w = g ? a.textContent : a.dataset.web, enlace = g ? a.dataset.ctorig || a.href : a.href, [t, u] = w ? M.tituloWeb(w) : [$('find').value.trim(), '']; setTimeout(() => { cierraMenu(); nueva(t, u, '', w ? enlace : null); go('agregar'); aviso('Copia la canción en esa página, vuelve aquí y toca Pegar.'); }, 150); }); $('setSel').onchange = e => { S.set = e.target.value; keep(); list(); };
+$('ax').addEventListener('paste', e => { const c = e.clipboardData; if (c && (pegaHtml(c.getData('text/plain')) || (!$('ax').value.trim() && pegaHtml(c.getData('text/html'))))) e.preventDefault(); });
 $('ax').oninput = () => { manual = false; prev(); }; $('akey').onchange = () => { manual = true; prev(); };
 $('files').onchange = async e => { const f = [...e.target.files]; if (!f.length) return; let n = 0; for (const x of f) { const r = M.parse(await x.text()); if (r.x) { S.cur = crea(r, r.meta.t || x.name.replace(/\.\w+$/, ''), '', KOK(r.meta.key) ? r.meta.key : M.guess(r.x)).id; n++; } } e.target.value = ''; keep(); aviso(`${n} ${n === 1 ? 'canción agregada' : 'canciones agregadas'}.`); go('canciones'); };
 const num = (i, k) => $(i).onchange = e => upd({ [k]: +e.target.value }); num('capo', 'capo'); num('slo', 'lo'); num('shi', 'hi');
