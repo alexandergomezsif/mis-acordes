@@ -46,10 +46,12 @@ function list() {
 // ---------- Menú de búsqueda por sitio ----------
 // Google: cada página se consulta al abrirla y se muestra tal como Google la entrega, sin reordenar ni guardar.
 let gLib, gN = 0;
+const CX = '3107928ee222c496f'; // Buscador de Google del dueño de la app. Es un identificador público, no una clave.
+const cx = () => S.cx === 'no' ? '' : S.cx || CX;
 const google = () => gLib ??= new Promise((ok, no) => {
   window.__gcse = { parsetags: 'explicit', initializationCallback: ok };
   const e = document.createElement('script'), mal = () => { gLib = null; e.remove(); no(); };
-  e.src = 'https://cse.google.com/cse.js?cx=' + encodeURIComponent(S.cx); e.onerror = mal; setTimeout(mal, 12000); document.head.append(e);
+  e.src = 'https://cse.google.com/cse.js?cx=' + encodeURIComponent(cx()); e.onerror = mal; setTimeout(mal, 12000); document.head.append(e);
 });
 async function abrePagina(d) {
   if (!d.open || d.dataset.ya) return;
@@ -70,7 +72,7 @@ function menu(msg = '') {
   if (!q) return cierraMenu();
   const mias = S.songs.filter(s => k(s.t + ' ' + s.a).includes(k(q))).slice(0, 5), h = hallado.get(k(q)), g = (n, x) => `<section><h3>${esc(n)}</h3>${x}</section>`;
   let o = mias.length ? g('Tu biblioteca', mias.map(s => `<button class="op" data-open="${esc(s.id)}">${esc(s.t)}<small>${esc(s.a)}</small></button>`).join('')) : '';
-  if (S.cx) {
+  if (cx()) {
     $('menu').innerHTML = o + M.SITIOS.map(([n, d]) => `<details data-dom="${esc(d)}"><summary>${esc(n)}</summary><div class="goo"></div></details>`).join('') + '<p class="note">Resultados de <a href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Google</a>. Puede incluir anuncios.</p>';
     $('menu').querySelectorAll('details').forEach(x => x.ontoggle = () => abrePagina(x)); $('menu').hidden = false; $('find').setAttribute('aria-expanded', 'true'); return;
   }
@@ -83,7 +85,7 @@ function menu(msg = '') {
 async function buscar() {
   const q = $('find').value.trim(), id = ++pide, k = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   if (!q) return;
-  if (S.cx) { if ($('menu').hidden) menu(); [...$('menu').querySelectorAll('details')].slice(0, 2).forEach(x => x.open = true); return; }
+  if (cx()) { if ($('menu').hidden) menu(); [...$('menu').querySelectorAll('details')].slice(0, 2).forEach(x => x.open = true); return; }
   if (!S.bus || hallado.has(k)) return menu();
   menu('Buscando en las páginas de acordes');
   try {
@@ -343,7 +345,7 @@ function syJoin() {
 function equipos() {
   const d = S.bk ? Math.floor((ahora() - S.bk) / 864e5) : -1;
   $('bkT').textContent = `Tienes ${cuantas(S.songs.length)} en este equipo. ` + (d < 0 ? 'Aún no has guardado un respaldo.' : d ? `Último respaldo: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Último respaldo: hoy.');
-  $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = S.cx; $('bu').value = S.bus; $('bc').value = S.clave;
+  $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = cx(); $('bu').value = S.bus; $('bc').value = S.clave;
   const app = location.href.split('#')[0];
   $('bm').href = `javascript:${encodeURIComponent(`(()=>{const s=String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(p=>p.innerText).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}open(${JSON.stringify(app)}+'#importar='+encodeURIComponent(JSON.stringify({x:s.slice(0,40000),t:document.title,w:location.href})))})()`)}`;
   const lista = !!navigator.serviceWorker?.controller;
@@ -391,7 +393,7 @@ const ON = {
   pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); $('tools').classList.remove('open'); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lx: () => { rueda('lp', 'lroll', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
-  cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== S.cx; S.cx = id; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
+  cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
   syNew: syHost, syGo: syJoin, bkOut: respaldo, buGo: () => { const u = $('bu').value.trim(); if (u && !/^https:\/\/[^\s]+$/.test(u)) return aviso('La dirección debe empezar por https://'); S.bus = u; S.clave = $('bc').value; hallado.clear(); keep(); aviso(u ? 'Buscador guardado.' : 'Buscador desactivado.'); }
 };
 for (const i in ON) $(i).onclick = ON[i];
@@ -442,6 +444,6 @@ try {
 } catch { aviso('Este navegador no permite guardar. Revisa que no estés en una ventana privada.'); }
 sano(); pane('tono'); nueva(); route();
 navigator.storage?.persist?.().catch(() => { });
-if (!LOCAL && 'serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => { }); navigator.serviceWorker.addEventListener('controllerchange', () => { if (!$('v-equipos').hidden) equipos(); }); }
+if (!LOCAL && 'serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva. Cierra la app y vuelve a abrirla.'); if (!$('v-equipos').hidden) equipos(); }); }
 document.documentElement.dataset.listo = '1';
 })();

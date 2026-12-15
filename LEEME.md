@@ -35,7 +35,7 @@ Las sesiones y la sincronización conectan los equipos de forma directa. El serv
 
 ## Menú de resultados por página
 
-Sin configurar nada, el menú ofrece abrir la búsqueda en cada sitio. Para ver las canciones dentro de la app hay dos vías.
+La app ya trae activado un buscador de Google (constante `CX` en `fuente/app.js`). Si lo quieres reemplazar, hay dos vías. Para desactivarlo, borra el identificador en Equipos y toca Activar.
 
 ### Google (gratis, con anuncios de Google, sin tarjeta ni servidor)
 
