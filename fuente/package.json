@@ -1,0 +1,1 @@
+{"name":"mis-acordes","private":true,"type":"module","scripts":{"construir":"node construir.mjs","test":"node --test pruebas/musica.test.mjs pruebas/buscador.test.mjs pruebas/paquete.test.mjs"},"devDependencies":{"esbuild":"^0.25.0"}}

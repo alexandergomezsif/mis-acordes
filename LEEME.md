@@ -1,0 +1,69 @@
+# Mis Acordes
+
+Cancionero web para guitarra y voz. Funciona en iPhone, iPad, PC y Android, y abre sin internet después de la primera visita.
+
+## Abrir en el PC
+
+Descomprime el archivo y abre `index.html` con doble clic en Brave. Todo funciona, salvo el botón de importación y posiblemente YouTube y el buscador de Google, que pueden exigir una dirección web.
+
+Ese uso local guarda las canciones aparte. Cuando publiques la app, pásalas con Equipos, Guardar respaldo.
+
+## Publicar en GitHub Pages
+
+1. Crea un repositorio en GitHub, por ejemplo `mis-acordes`. Con la cuenta gratuita debe ser público. El repositorio contiene solo la app, nunca tus canciones.
+2. Descomprime el archivo y sube todo el contenido de la carpeta a la raíz del repositorio.
+3. Entra a Settings, Pages. En Source elige "Deploy from a branch", rama `main`, carpeta `/ (root)`, y guarda.
+4. Abre en Brave la dirección `https://TU-USUARIO.github.io/mis-acordes/`.
+
+## Primeros pasos en cada equipo
+
+1. Abre la dirección y entra a Equipos. Espera el mensaje que confirma que la app quedó guardada.
+2. iPhone y iPad: Compartir, Agregar a inicio. Android y PC: menú de Brave, Instalar.
+3. Para pasar tus canciones de un equipo a otro, abre Equipos en ambos y usa Sincronizar.
+
+La app instalada en iPhone o iPad puede guardar sus datos aparte de los del navegador. Elige una de las dos y úsala siempre.
+
+## Qué depende de internet
+
+| Función | Sin internet |
+|---|---|
+| Biblioteca, tono, cejilla, diagramas, metrónomo, base, afinador, audio propio y En vivo | Sí |
+| Sesión grupal y sincronización | No |
+| YouTube y búsqueda en la web | No |
+
+Las sesiones y la sincronización conectan los equipos de forma directa. El servicio público de PeerJS solo los presenta. Si una red bloquea la conexión, usen el mismo wifi o el punto de acceso de un celular. Para usar un servidor propio, edita `config.js`.
+
+## Menú de resultados por página
+
+Sin configurar nada, el menú ofrece abrir la búsqueda en cada sitio. Para ver las canciones dentro de la app hay dos vías.
+
+### Google (gratis, con anuncios de Google, sin tarjeta ni servidor)
+
+1. Entra a https://programmablesearchengine.google.com/controlpanel/create con tu cuenta de Google.
+2. En los sitios donde buscar, agrega uno por uno los que muestra la app en Equipos. Deben ir como dominio completo, por ejemplo `*.lacuerda.net/*`.
+3. Crea el buscador y copia el código que entrega.
+4. En la app: Equipos, Buscar en las páginas, pega el código y toca Activar. Repite este paso en cada equipo.
+
+### Brave Search API (sin anuncios, con tarjeta)
+
+1. Crea una clave en Brave Search API, plan Search. Revisa el precio vigente y carga solo el crédito que quieras gastar.
+2. Crea un Worker en Cloudflare y pega `buscador/worker.js`.
+3. Agrega los secretos `BRAVE_KEY` y `CLAVE`, y la variable `ORIGEN` con `https://TU-USUARIO.github.io`.
+4. En la app: Equipos, Buscar en las páginas, Usar Brave Search API.
+
+Cada búsqueda gasta entre una y tres consultas. Ambas vías entregan enlaces; no copian las canciones.
+
+## Cambiar la app
+
+`index.html` se genera; no lo edites a mano. El código está en `fuente/`.
+
+```
+cd fuente
+npm install
+npm run construir
+npm test
+```
+
+Sube también el número de `VERSION` en `sw.js`. Sin eso, los equipos seguirán usando la versión guardada.
+
+Librerías incluidas: SoundTouchJS (LGPL-2.1), PeerJS (MIT), qrcode-generator (MIT). Fuentes Familjen Grotesk y Hanken Grotesk (OFL).
