@@ -60,7 +60,7 @@ async function abrePagina(d) {
   try {
     await google(); if (!c.isConnected) return;
     c.textContent = ''; const n = 'acordes' + ++gN;
-    window.google.search.cse.element.render({ div: c, tag: 'searchresults-only', gname: n, attributes: { as_sitesearch: d.dataset.dom, linkTarget: '_blank', enableHistory: false } });
+    window.google.search.cse.element.render({ div: c, tag: 'searchresults-only', gname: n, attributes: { as_sitesearch: d.dataset.dom, linkTarget: '_blank', enableHistory: false, overlayResults: false, enableOrderBy: false, resultSetSize: 5 } });
     window.google.search.cse.element.getElement(n).execute(q + ' acordes');
   } catch { delete d.dataset.ya; c.textContent = 'Google no respondió. Revisa internet o el identificador, o baja los Shields de Brave solo para esta app.'; }
 }
