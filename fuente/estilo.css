@@ -58,3 +58,4 @@ main{overflow:hidden;height:100%;position:relative}.view{height:100%;overflow:au
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 summary{min-height:44px;padding:10px;cursor:pointer;font-weight:700;color:var(--ch);border-radius:8px}#menu details{border-top:1px solid var(--line)}.goo{background:#fff;color:#1d0d11;border-radius:10px;padding:6px;margin-bottom:8px;overflow:auto;min-height:30px}
+.goo{max-height:290px;padding:0}.goo .gsc-control-cse{padding:8px 10px;border:0}.goo .gsc-result{padding-block:6px}.goo .gs-title{font-size:16px}
