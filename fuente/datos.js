@@ -11,3 +11,4 @@ const op = async (st, modo, f) => { const d = await abrir(); return new Promise(
 export const leer = (st, k) => op(st, 'readonly', s => s.get(k));
 export const guardar = (st, k, v) => op(st, 'readwrite', s => s.put(v, k));
 export const borrar = (st, k) => op(st, 'readwrite', s => s.delete(k));
+export const vaciar = async () => { await op('kv', 'readwrite', s => s.clear()); await op('audio', 'readwrite', s => s.clear()); };

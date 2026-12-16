@@ -3,6 +3,7 @@ import { ctx, ref, rasgueo, Motor, Afinador, Pista } from './audio.js';
 import * as D from './datos.js';
 import { codigo, normaliza, Anfitrion, Invitado } from './conexion.js';
 import qrcode from './vendor/qrcode.js';
+import { Nube } from './nube.js';
 
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
@@ -16,6 +17,7 @@ function aviso(t, accion, f) {
   if (accion) { const b = document.createElement('button'); b.textContent = accion; b.className = 'main'; b.onclick = () => { a.hidden = true; f(); }; a.append(b); }
   avT = setTimeout(() => a.hidden = true, accion ? 20000 : 4500);
 }
+let N = null;
 let fila = Promise.resolve(), mal = false, leido = false;
 // Lo guardado se lee antes de escribir: si la primera lectura falló, aquí se une y no se pierde nada.
 async function carga() {
@@ -25,6 +27,7 @@ async function carga() {
   S = { ...S, ...o, ...(b && yo ? M.une(b, yo) : b || {}) }; if (S.col.m === 'full') S.col.m = 'normal';
 }
 function keep() {
+  N?.toca();
   fila = fila.then(async () => { if (!leido) { await carga(); sano(); } await D.guardar('kv', 'estado', structuredClone(S)); }).then(() => { mal = false; }, () => { if (!mal) aviso('No se pudo guardar en este equipo. Haz un respaldo antes de cerrar.'); mal = true; });
 }
 const song = (id = S.cur) => S.songs.find(s => s.id === id) || S.songs[0];
@@ -594,7 +597,34 @@ function syJoin() {
   const c = sy = new Invitado('biblioteca', code, { error: t => { syM(t); if (sy === c) syFin(); }, estado: syM, abierto: con => con.send({ k: 'bib', b: structuredClone(bib()) }), dato: d => { if (sy !== c || d?.k !== 'bib') return; const r = recibe(d.b); syM(r || 'El otro equipo envió datos que no pude leer.'); if (r) $('syI').value = ''; syFin(); } }, false);
   syM('Conectando'); c.abrir().catch(e => syM(e.message));
 }
+// ---------- Cuenta de Google ----------
+// Identificador público de la app ante Google; no es una clave.
+const GID = window.MIS_ACORDES?.google ?? '';
+const hora = t => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+let nuEst = 'vence';
+function pintaNube(k, e) {
+  if (k) nuEst = k;
+  const si = N.dentro, c = N.c, falta = si && nuEst === 'vence', T = { va: 'Guardando en tu Drive', ok: `Todo guardado en tu Drive${c.cuando ? ', ' + hora(c.cuando) : ''}.`, sin: 'Sin internet. Se guardará en tu Drive cuando vuelva la conexión.', vence: 'Google pide que entres de nuevo. Tus cambios siguen guardados en este equipo.', mal: `No pude guardar en tu Drive (${e || 'sin respuesta'}). Vuelvo a intentar en un minuto.` };
+  $('nuC').hidden = $('nuB').hidden = !N.hay;
+  $('nuT').textContent = si ? (c.mail ? `Entraste como ${c.mail}. ` : '') + T[nuEst] : 'Entra una vez en cada navegador y tus canciones aparecen solas. Se guardan en un archivo de tu Google Drive; la app no ve tus otros archivos.';
+  $('nuE').hidden = si && !falta; $('nuS').hidden = !si || falta; $('nuX').hidden = $('nuZ').hidden = !si; $('nuZ').disabled = falta;
+  const a = !si || falta; $('nuB').classList.toggle('pide', a); $('nuB').lastElementChild.textContent = !si ? 'Entrar con Google' : { va: 'Guardando', ok: 'Guardado en Drive', sin: 'Sin internet', vence: 'Volver a entrar', mal: 'Sin guardar en Drive' }[nuEst];
+}
+function aplica(b) {
+  const firma = () => JSON.stringify(song()), a = firma(), n = S.songs.length; Object.assign(S, b); sano(); keep();
+  if (!$('v-canciones').hidden) list(); if (!$('v-equipos').hidden) equipos();
+  if (!$('v-tocar').hidden && $('live').hidden && a !== firma()) play();
+  if (S.songs.length > n) aviso(`Llegaron ${S.songs.length - n} ${S.songs.length - n === 1 ? 'canción' : 'canciones'} de tu Drive.`);
+}
+N = new Nube({ id: GID, bib, aplica, limpia: M.limpiaBib, une: M.une, ocupado: () => !leido || corr || !!document.querySelector('dialog[open]'), estado: pintaNube });
+// Solo se borra lo de este equipo si ya quedó copiado en el Drive.
+async function saleBorra() {
+  if (!confirm('Se quitarán las canciones y audios de este navegador. Seguirán en tu Google Drive. ¿Continuar?')) return;
+  if (!await N.sincroniza(true)) return aviso('No pude confirmar que todo esté en tu Drive, así que no borré nada.');
+  N.sale(); await fila; await D.vaciar(); location.reload();
+}
 function equipos() {
+  pintaNube();
   const d = S.bk ? Math.floor((ahora() - S.bk) / 864e5) : -1;
   $('bkT').textContent = `Tienes ${cuantas(S.songs.length)} en este equipo. ` + (d < 0 ? 'Aún no has guardado un respaldo.' : d ? `Último respaldo: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Último respaldo: hoy.');
   $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = cx(); $('bu').value = S.bus; $('bc').value = S.clave;
@@ -671,6 +701,7 @@ const ON = {
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lmet: () => E.set('click', !E.click), lx: () => { rueda('lp', 'lroll', false); if (E.click) E.set('click', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
+  nuE: () => N.entra(), nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : N.entra(), nuS: () => N.sincroniza(true), nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
   syNew: syHost, syGo: syJoin, bkOut: respaldo, buGo: () => { const u = $('bu').value.trim(); if (u && !/^https:\/\/[^\s]+$/.test(u)) return aviso('La dirección debe empezar por https://'); S.bus = u; S.clave = $('bc').value; hallado.clear(); keep(); aviso(u ? 'Buscador guardado.' : 'Buscador desactivado.'); }
 };
 for (const i in ON) $(i).onclick = ON[i];
@@ -732,8 +763,13 @@ const LOCAL = location.protocol === 'file:';
 viste();
 for (let i = 0; i < 2 && !leido; i++) try { await carga(); } catch { }
 if (!leido) aviso('Este navegador no deja leer tus canciones guardadas. Revisa que no estés en una pestaña privada y vuelve a intentar.', 'Reintentar', () => location.reload());
-sano(); pane('acordes'); nueva(); route();
+const vino = LOCAL ? null : N.vuelta();
+sano(); pane('acordes'); nueva(); route(); pintaNube();
+if (vino === 'no') aviso('No se completó la entrada con Google.'); if (vino === 'permiso') aviso('Falta un permiso: al entrar, marca la casilla de Google Drive.'); if (vino === 'otro') aviso('Esa entrada no se pudo comprobar. Toca Entrar con Google otra vez.');
+if (!LOCAL && !vino && !/^(importar=|unirse-)/.test(location.hash.slice(1)) && !ed && !$('ax').value) N.renueva();
 navigator.storage?.persist?.().catch(() => { });
-if (!LOCAL && navigator.serviceWorker) { navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => { }); })).catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva.', 'Actualizar', () => location.reload()); if (!$('v-equipos').hidden) equipos(); }); }
+if (!LOCAL && navigator.serviceWorker) { navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r?.update().catch(() => { }); })).catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva.', 'Actualizar', () => location.reload()); if (!$('v-equipos').hidden) equipos(); }); }
 viste(); document.documentElement.dataset.listo = '1';
+N.sincroniza(); addEventListener('online', () => N.sincroniza()); addEventListener('offline', () => N.dentro && pintaNube('sin'));
+document.addEventListener('visibilitychange', () => N.sincroniza()); setInterval(() => { if (document.visibilityState === 'visible') N.sincroniza(); }, 60000);
 })();
