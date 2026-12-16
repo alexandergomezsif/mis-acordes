@@ -7,7 +7,7 @@ import qrcode from './vendor/qrcode.js';
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
 const MUESTRA = { id: 'muestra', t: 'Carretera de abril', a: 'Canción de muestra', key: 'G', bpm: 92, lo: 50, hi: 66, u: 1, x: '#Intro\n[G] [D] [Em] [C]\n#Verso\n[G]Salgo temprano con [D]niebla en el cristal\n[Em]llevo tu nombre en la [C]maleta de metal\n[G]Cruza la tarde un [D]río sin volver\n[Em]y yo lo sigo hasta [C]verlo ama[D]necer\n#Coro\n[C]Carretera de a[D]bril, llévame [G]lejos\n[C]que la lluvia me en[D]señe a can[G]tar [G7]\n[C]Si me pierdo en la [D]curva del [Em]tiempo\n[Am]tu voz me sabrá encon[D]trar' };
-let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', vid: { w: 0 }, col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
+let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', vid: { w: 0, op: 15 }, col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
 
 let avT;
 const aviso = t => { $('aviso').textContent = t; $('aviso').hidden = false; clearTimeout(avT); avT = setTimeout(() => $('aviso').hidden = true, 4500); };
@@ -317,7 +317,7 @@ async function suena() {
 // ---------- YouTube ----------
 // Reproductor oficial incrustado. Se maneja con los mismos mensajes que usa la API IFrame de YouTube (enablejsapi=1);
 // si no contesta, el video sigue funcionando con sus propios botones.
-const YO = 'https://www.youtube.com', Y = { id: null, t: 0, a: null, b: null, ok: false, salto: 0 };
+const YO = 'https://www.youtube.com', Y = { id: null, t: 0, a: null, b: null, ok: false, salto: 0, anda: false, oculto: false, sigue: false };
 const yManda = m => $('vmar').firstElementChild?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...m }), YO);
 const yHaz = (func, ...args) => yManda({ event: 'command', func, args });
 const yDice = (t, sale) => { $('vmsg').textContent = t; $('vmsg').hidden = !t; if (sale) { const a = document.createElement('a'); a.href = 'https://www.youtube.com/watch?v=' + Y.id; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir en YouTube'; $('vmsg').append(' ', a); } vPone(); };
@@ -326,7 +326,7 @@ function video(v) {
   const id = v && song()?.yt || null;
   $('video').hidden = !id; $('byt').classList.toggle('on', !!id);
   if (id && id === Y.id) return vPone();
-  clearInterval(Y.saluda); Object.assign(Y, { id, t: 0, a: null, b: null, ok: false }); $('vmar').innerHTML = ''; yDice(''); vabT(); $('vvel').value = 1; vPanel();
+  clearInterval(Y.saluda); Object.assign(Y, { id, t: 0, a: null, b: null, ok: false, anda: false, oculto: false, sigue: false }); $('vmar').innerHTML = ''; yDice(''); vabT(); $('vvel').value = 1; vPanel();
   if (!id) return;
   if (LOCAL) yDice('YouTube no reproduce videos en un archivo abierto del equipo. Usa la app publicada.', true);
   const f = document.createElement('iframe'), q = new URLSearchParams({ playsinline: 1, enablejsapi: 1, autoplay: 1, rel: 0 });
@@ -341,6 +341,7 @@ addEventListener('message', e => {
   let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
   if (!Y.ok) { Y.ok = true; yHaz('addEventListener', 'onError'); }
   if (d?.event === 'onError') yDice([101, 150].includes(+d.info) ? 'Este video no se puede ver aquí: está restringido en tu país o fuera de YouTube. Prueba otra versión.' : [2, 100].includes(+d.info) ? 'Ese video ya no está disponible. Busca otro.' : 'YouTube no pudo reproducir este video. Prueba con otro.', true);
+  if (Number.isFinite(d?.info?.playerState)) Y.anda = [1, 3].includes(d.info.playerState);
   const t = d?.info?.currentTime;
   if (!Number.isFinite(t)) return;
   Y.t = t;
@@ -352,13 +353,18 @@ function vPanel(k) { for (const [b, p] of [['vrep', 'vab'], ['vaju', 'vop']]) { 
 function vPone() {
   const v = $('video'), o = S.vid, p = o.fija && $('live').hidden && !document.body.classList.contains('plena');
   $('vfij').setAttribute('aria-pressed', !!o.fija); $('vmin').setAttribute('aria-pressed', !!o.mini); $('vfij').classList.toggle('on', !!o.fija); $('vmin').classList.toggle('on', !!o.mini);
-  const w = o.mini ? 240 : Math.max(260, Math.min(o.w || (innerWidth < 600 ? 300 : 440), innerWidth - 16, 1000));
+  const op = Math.max(10, Math.min(80, o.op || 15));
+  v.classList.toggle('trans', !!o.tr && !Y.oculto); v.classList.toggle('oculto', Y.oculto); v.classList.toggle('mini', !!o.mini); v.style.setProperty('--vo', op / 100);
+  $('vtra').classList.toggle('on', !!o.tr); $('vtra').setAttribute('aria-pressed', !!o.tr); $('vopa').value = op; $('vopT').textContent = op + ' %';
+  const ot = Y.oculto ? 'Mostrar video' : 'Ocultar y pausar'; $('vocu').title = ot; $('vocu').setAttribute('aria-label', ot); $('vocu').setAttribute('aria-expanded', !Y.oculto);
+  const w = Y.oculto ? 168 : o.mini ? 240 : Math.max(260, Math.min(o.w || (innerWidth < 600 ? 300 : 440), innerWidth - 16, 1000));
   v.classList.toggle('fija', !!p); v.style.width = w + 'px'; v.style.setProperty('--vh', Math.max(200, Math.min(w * 9 / 16, innerHeight - 130)) + 'px');
   if (p || v.hidden) { v.style.left = v.style.top = ''; return; }
   const aw = innerWidth - v.offsetWidth, ah = innerHeight - v.offsetHeight;
   v.style.left = Math.round((o.x ?? 1) * Math.max(0, aw - 16) + Math.min(8, aw / 2)) + 'px'; v.style.top = Math.round(Math.max(0, (o.y ?? .82) * Math.max(0, ah - 16) + 8)) + 'px';
 }
 addEventListener('resize', () => { if (Y.id) vPone(); });
+$('vopa').oninput = e => { S.vid.op = +e.target.value; S.vid.tr = true; keep(); vPone(); };
 $('vvel').onchange = e => yHaz('setPlaybackRate', +e.target.value);
 function vArrastra(el, mueve) {
   el.addEventListener('pointerdown', e => {
@@ -596,7 +602,8 @@ const ON = {
   } catch { $('ax').focus(); aviso('Mantén pulsado el cuadro de texto y elige Pegar.'); } },
   pplay: suena, pdel: async () => { await D.borrar('audio', song().id); audioDe(song().id, true); }, semGo: () => { $('sem').value = song().n || 0; audU(); },
   pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); panel(); },
-  vidX: () => video(false), vfij: () => { S.vid.fija = !S.vid.fija; keep(); vPone(); }, vmin: () => { S.vid.mini = !S.vid.mini; keep(); vPone(); }, vrep: () => vPanel('vrep'), vaju: () => vPanel('vaju'), vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').focus(); $('yt').select(); },
+  vidX: () => video(false), vfij: () => { S.vid.fija = !S.vid.fija; keep(); vPone(); }, vmin: () => { S.vid.mini = !S.vid.mini; keep(); vPone(); }, vrep: () => vPanel('vrep'), vtra: () => { S.vid.tr = !S.vid.tr; keep(); vPone(); },
+  vocu: () => { Y.oculto = !Y.oculto; if (Y.oculto) { Y.sigue = Y.anda; yHaz('pauseVideo'); vPanel(); } else { if (Y.sigue) yHaz('playVideo'); vPone(); } }, vaju: () => vPanel('vaju'), vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').focus(); $('yt').select(); },
   vA: () => { Y.a = Y.t; Y.b = null; vabT(); }, vB: () => { if (Y.t > Y.a + 1) { Y.b = Y.t; Y.salto = performance.now(); yHaz('seekTo', Y.a, true); } else aviso('El final debe ir después del inicio.'); vabT(); }, vC: () => { Y.a = Y.b = null; vabT(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lx: () => { rueda('lp', 'lroll', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
