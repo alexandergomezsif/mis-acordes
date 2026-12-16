@@ -664,25 +664,30 @@ function redibuja(f) {
 }
 N = new Nube({ url: GUARDA, bib, aplica, limpia: M.limpiaBib, une: M.une, ocupado: () => !leido || corr || !!document.querySelector('dialog[open]'), estado: pintaNube });
 let crear = false;
-const dice = t => { $('enM').textContent = t; };
+// Los campos de usuario y clave solo existen en la página mientras el cuadro Entrar está abierto.
+// Si quedaran ocultos, el navegador ofrecería la clave guardada en otros campos, como el buscador.
+const EN = Object.fromEntries(['enF', 'enU', 'enP', 'enP2', 'enR', 'enM', 'enG'].map(i => [i, $(i)]));
+EN.enF.remove(); $('ent').addEventListener('close', () => { EN.enP.value = EN.enP2.value = ''; EN.enF.remove(); });
+$('busq').onsubmit = e => e.preventDefault();
+const dice = t => { EN.enM.textContent = t; };
 async function abreEntrar() {
-  crear = false; dice('Conectando'); $('enT').textContent = 'Entrar'; $('enP').value = ''; $('enR').hidden = true; $('enU').value = N.c.u || ''; $('enG').disabled = true; $('ent').showModal(); $('enU').focus();
+  crear = false; dice('Conectando'); $('enT').textContent = 'Entrar'; EN.enP.value = ''; EN.enR.hidden = true; EN.enU.value = N.c.u || ''; EN.enG.disabled = true; $('ent').append(EN.enF); $('ent').showModal(); EN.enU.focus();
   try {
     crear = !await N.creada(); dice(crear ? 'Es la primera vez. El usuario y la clave que escribas ahora quedarán para todos tus equipos.' : '');
-    $('enT').textContent = crear ? 'Crear tu usuario' : 'Entrar'; $('enR').hidden = !crear; $('enG').textContent = crear ? 'Crear y entrar' : 'Entrar'; $('enP').autocomplete = crear ? 'new-password' : 'current-password'; $('enG').disabled = false;
+    $('enT').textContent = crear ? 'Crear tu usuario' : 'Entrar'; EN.enR.hidden = !crear; EN.enG.textContent = crear ? 'Crear y entrar' : 'Entrar'; EN.enP.autocomplete = crear ? 'new-password' : 'current-password'; EN.enG.disabled = false;
   } catch { dice(navigator.onLine ? 'El servicio no responde. Intenta en un momento.' : 'Necesitas internet para entrar.'); }
 }
-$('enF').onsubmit = async e => {
-  e.preventDefault(); const u = $('enU').value, p = $('enP').value;
+EN.enF.onsubmit = async e => {
+  e.preventDefault(); const u = EN.enU.value, p = EN.enP.value;
   if (!u.trim() || p.length < 4) return dice('Escribe el usuario y una clave de al menos 4 caracteres.');
-  if (crear && p !== $('enP2').value) return dice('Las dos claves no son iguales.');
-  $('enG').disabled = true; dice('Entrando');
+  if (crear && p !== EN.enP2.value) return dice('Las dos claves no son iguales.');
+  EN.enG.disabled = true; dice('Entrando');
   try {
-    $('enG').disabled = true; const r = await N.entra(u, p, crear);
-    if (r.ok) { $('enP').value = $('enP2').value = ''; $('ent').close(); pintaNube('va'); N.sincroniza(); }
+    EN.enG.disabled = true; const r = await N.entra(u, p, crear);
+    if (r.ok) { EN.enP.value = EN.enP2.value = ''; $('ent').close(); pintaNube('va'); N.sincroniza(); }
     else dice({ clave: 'Usuario o clave incorrectos.', espera: `Demasiados intentos. Prueba en ${r.min} minutos.`, corta: 'La clave debe tener al menos 4 caracteres.', creada: 'Ya hay un usuario creado. Cierra y entra con ese.', nueva: 'Todavía no hay usuario. Cierra y vuelve a tocar Entrar.' }[r.e] || 'El servicio no pudo responder. Intenta otra vez.');
   } catch { dice('No hubo respuesta. Revisa tu conexión.'); }
-  $('enG').disabled = false;
+  EN.enG.disabled = false;
 };
 // Solo se borra lo de este equipo si ya quedó copiado en el Drive.
 async function saleBorra() {
