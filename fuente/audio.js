@@ -10,6 +10,7 @@ function tone(f, t, d, v, type = 'triangle') {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
 }
+export const rasgueo = l => { ctx(); l.forEach((m, i) => tone(hz(m), ac.currentTime + .03 + i * .045, 2.2, .13)); };
 export const ref = m => { ctx(); tone(hz(m), ac.currentTime + .02, 3, .3); };
 
 // Motor de ritmo. get() entrega { bpm, n, seq } en cada pulso, así los cambios se oyen al instante.

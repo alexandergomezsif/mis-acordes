@@ -13,6 +13,7 @@ export const esMenor = q => /^m(?!aj)/.test(q);
 // Devuelve el acorde en cifrado inglés, o null si el texto no es un acorde.
 export function norm(t) {
   let x = t.replace(/♯/g, '#').replace(/♭/g, 'b');
+  x = x.replace(/\/([b#]?\d+[+-]?)/g, '($1)');
   if (!CH.test(x)) x = x.split('/').map(p => p.replace(LATINO, m => EN[m.toLowerCase()])).join('/');
   const m = CH.exec(x);
   if (!m) return null;
@@ -44,10 +45,10 @@ export function chord(c, n, k, modo) {
 
 export function secs(x) {
   const o = [];
-  for (const l of x.split('\n')) {
-    if (l[0] === '#') o.push({ n: l.slice(1).trim() || 'Sección', l: [] });
-    else if (l.trim()) { if (!o.length) o.push({ n: 'Canción', l: [] }); o.at(-1).l.push(l); }
-  }
+  x.split('\n').forEach((l, r) => {
+    if (l[0] === '#') o.push({ n: l.slice(1).trim() || 'Sección', r, l: [], k: [] });
+    else if (l.trim()) { if (!o.length) o.push({ n: 'Canción', l: [], k: [] }); o.at(-1).l.push(l); o.at(-1).k.push(r); }
+  });
   return o;
 }
 export const chordsOf = x => [...x.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]).filter(c => CH.test(c));
@@ -78,44 +79,113 @@ function line(l, f) {
     return '<span class="w">' + a.map(g => `<span class="s">${h ? g.c ? `<b${g.f && !solo ? ' class="f"' : ''} data-c="${esc(g.c)}"><u>${esc(g.k)}</u></b>` : '<b>&nbsp;</b>' : ''}<i>${esc(g.t) || '&nbsp;'}</i></span>`).join('') + '</span>';
   }).join(' ') + '</div>';
 }
-export function sheet(s, { n = (s.n || 0) - (s.capo || 0), modo = 'en' } = {}) {
-  return secs(s.x).map((z, i) => `<div class="sec" data-i="${i}"><h3>${esc(z.n)}</h3>${z.l.map(l => line(l, c => chord(c, n, s.key, modo))).join('')}</div>`).join('');
+// Semitonos entre lo guardado y las posiciones que se tocan: la cejilla sube el sonido y la afinación grave lo baja.
+export const vis = s => (s.n || 0) - (s.capo || 0) + (s.af || 0);
+export function sheet(s, { n = vis(s), modo = 'en' } = {}) {
+  return secs(s.x).map((z, i) => `<div class="sec" data-i="${i}"><h3${z.r != null ? ` data-r="${z.r}"` : ''}>${esc(z.n)}</h3>${z.l.map((l, j) => line(l, c => chord(c, n, s.key, modo)).replace(/^<(div|pre) /, `<$1 data-r="${z.k[j]}" `)).join('')}</div>`).join('');
 }
 
 const OPEN = { C: 'x32010', D: 'xx0232', Dm: 'xx0231', G: '320003', E: '022100', Em: '022000', A: 'x02220', Am: 'x02210', G7: '320001', C7: 'x32310', D7: 'xx0212', B7: 'x21202', E7: '020100', A7: 'x02020', Cmaj7: 'x32000', Dm7: 'xx0211', Am7: 'x02010', Em7: '022030', Dsus4: 'xx0233', Asus4: 'x02230', Esus4: '022200', Dsus2: 'xx0230', Asus2: 'x02200', Cadd9: 'x32030', Fmaj7: 'xx3210', Gmaj7: '320002', Amaj7: 'x02120', Dmaj7: 'xx0222' };
-const EF = { '': [0, 2, 2, 1, 0, 0], m: [0, 2, 2, 0, 0, 0], 7: [0, 2, 0, 1, 0, 0], m7: [0, 2, 0, 0, 0, 0], maj7: [0, 2, 1, 1, 0, 0], sus4: [0, 2, 2, 2, 0, 0] };
-const AF = { '': [null, 0, 2, 2, 2, 0], m: [null, 0, 2, 2, 1, 0], 7: [null, 0, 2, 0, 2, 0], m7: [null, 0, 2, 0, 1, 0], maj7: [null, 0, 2, 1, 2, 0], sus4: [null, 0, 2, 2, 3, 0], sus2: [null, 0, 2, 2, 0, 0], dim: [null, 0, 1, 2, 1, null], '°': [null, 0, 1, 2, 1, null], m7b5: [null, 0, 1, 0, 1, null] };
-// Formas posibles de un acorde: abierta, con raíz en sexta y con raíz en quinta.
+
+// Notas de cualquier acorde, en semitonos desde la raíz. `req` son las que no pueden faltar.
+export function intervalos(q) {
+  const x = q.replace(/[()]/g, ' ');
+  if (q === '5') return { t: [0, 7], req: [0, 7] };
+  const mi = esMenor(q), semi = /m7\s*(?:b5|5-)/.test(x), dim = /dim|°/.test(q), aug = /aug|\+(?!\d)|#5|5\+/.test(q);
+  const sus2 = /sus2|^2$/.test(q), sus4 = /sus(?!2)|^4$|^7\s*4|7 4/.test(x), b5 = dim || semi || /b5|5-/.test(q), maj7 = /maj|7M|M7/.test(q);
+  const add = /add/.test(q), n = k => new RegExp(`(?<![b#\\d])${k}(?![\\d+-])`).test(x), b = k => new RegExp(`b${k}|(?<!\\d)${k}-`).test(x), s = k => new RegExp(`#${k}|(?<!\\d)${k}\\+`).test(x);
+  const ter = sus2 ? 2 : sus4 ? 5 : mi || dim ? 3 : 4, qui = b5 ? 6 : aug ? 8 : 7, t = [0, ter, qui], req = [0, ter];
+  if (qui !== 7) req.push(qui);
+  const pon = v => { v = mod(v); if (!t.includes(v)) t.push(v); if (!req.includes(v)) req.push(v); };
+  if (maj7) pon(11); else if (dim && n(7)) pon(9); else if (n(7) || (!add && (n(9) || n(11) || n(13) || b(9) || s(9) || s(11) || b(13)) && !n(6))) pon(10);
+  if (n(6)) pon(9); if (n(9) || (n(2) && add)) pon(2); if (n(4) && add || n(11)) pon(5); if (n(13)) pon(9);
+  if (b(9)) pon(1); if (s(9)) pon(3); if (s(11)) pon(6); if (b(13)) pon(8);
+  return { t, req };
+}
+const SEXTA = { '': [0, 2, 2, 1, 0, 0], m: [0, 2, 2, 0, 0, 0], 7: [0, 2, 0, 1, 0, 0], m7: [0, 2, 0, 0, 0, 0], maj7: [0, 2, 1, 1, 0, 0], sus4: [0, 2, 2, 2, 0, 0] };
+const QUINTA = { '': [null, 0, 2, 2, 2, 0], m: [null, 0, 2, 2, 1, 0], 7: [null, 0, 2, 0, 2, 0], m7: [null, 0, 2, 0, 1, 0], maj7: [null, 0, 2, 1, 2, 0], sus4: [null, 0, 2, 2, 3, 0], sus2: [null, 0, 2, 2, 0, 0] };
+const CUERDA = [40, 45, 50, 55, 59, 64];
+// Dedos y cejilla de una posición. Devuelve null si no alcanza con cuatro dedos.
+export function dedos(p) {
+  const f = p.map((v, i) => [v, i]).filter(x => x[0] > 0);
+  if (!f.length) return { d: p.map(() => 0), ceja: null };
+  const mn = Math.min(...f.map(x => x[0])), en = f.filter(x => x[0] === mn), d = p.map(() => 0);
+  const a = en[0][1], b = en.at(-1)[1], libre = p.slice(a, b + 1).every(v => v == null || v >= mn);
+  const ceja = en.length > 1 && libre && (f.length > 4 || (b - a > 1 && en.length + 1 >= b - a && b === 5 && f.length > 3)) ? [a, b, mn] : null;
+  const resto = f.filter(x => !(ceja && x[0] === mn)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  if (resto.length + (ceja ? 1 : 0) > 4) return null;
+  if (ceja) en.forEach(x => d[x[1]] = 1);
+  let ult = ceja ? 1 : 0;
+  resto.forEach(([v, i], k) => { ult = Math.min(4 - (resto.length - 1 - k), Math.max(ult + 1, v - mn + 1)); d[i] = ult; });
+  return { d, ceja };
+}
+const memo = new Map();
+// Todas las posiciones tocables de un acorde, de la más cómoda a la más difícil.
 export function shapes(c) {
+  if (memo.has(c)) return memo.get(c);
   const m = CH.exec(c);
   if (!m) return [];
-  const o = [], k = m[1] + m[2], r = pc(m[1]), q = m[2], e = mod(r - 4), a = mod(r - 9);
-  if (OPEN[k]) o.push([...OPEN[k]].map(v => v === 'x' ? null : +v));
-  const b = [];
-  if (EF[q]) b.push([e, EF[q].map(v => v + e)]);
-  if (AF[q]) b.push([a, AF[q].map(v => v == null ? null : v + a)]);
-  b.sort((x, y) => x[0] - y[0]).forEach(x => { if (!o.some(y => y.join() === x[1].join())) o.push(x[1]); });
-  return o;
+  const r = pc(m[1]), bajo = m[3] ? pc(m[3]) : r, { t, req } = intervalos(m[2]), son = new Set([...t.map(x => mod(r + x)), bajo]), pide = req.map(x => mod(r + x)), o = [], v = new Set();
+  const min = t.length === 2 ? 3 : 4;
+  for (let p = 1; p <= 10; p++) {
+    const op = CUERDA.map((n, i) => { const x = [null]; if (son.has(mod(n))) x.push(0); for (let f = p; f < p + 4; f++) if (son.has(mod(n + f))) x.push(f); return x; });
+    const va = (i, a) => {
+      if (i === 6) {
+        const k = a.join(); if (v.has(k)) return; v.add(k);
+        const so = a.map((f, j) => f == null ? null : mod(CUERDA[j] + f)).filter(x => x != null);
+        if (so.length < min || so[0] !== bajo || pide.some(x => !so.includes(x))) return;
+        const fr = a.filter(f => f > 0), mn = fr.length ? Math.min(...fr) : 0, mx = fr.length ? Math.max(...fr) : 0, pri = a.findIndex(f => f != null), ul = 5 - [...a].reverse().findIndex(f => f != null), hueco = a.slice(pri, ul + 1).filter(f => f == null).length, ab = a.filter(f => f === 0).length;
+        if (hueco > 1 || (ab && mn > 5)) return;
+        const g = dedos(a);
+        if (!g) return;
+        o.push({ a, p: mn * 1.1 + (mx - mn) * 1.2 + hueco * 5 + (6 - so.length) * .9 + (5 - ul) * 1.6 + (g.ceja ? 1.5 : 0) + (ab && mn > 3 ? 4 : 0) + (so.includes(mod(r + 7)) || !t.includes(7) ? 0 : 1.5) + new Set(g.d.filter(Boolean)).size * .35 });
+        return;
+      }
+      for (const f of op[i]) va(i + 1, [...a, f]);
+    };
+    va(0, []);
+  }
+  o.sort((x, y) => x.p - y.p);
+  const l = [], mete = a => { if (!l.some(y => y.join() === a.join())) l.push(a); };
+  const ab = OPEN[m[1] + m[2]];
+  if (ab && !m[3]) mete([...ab].map(x => x === 'x' ? null : +x));
+  // Las formas de cejilla que todo guitarrista usa, con raíz en sexta y en quinta cuerda.
+  if (!m[3]) [[mod(r - 4), SEXTA[m[2]]], [mod(r - 9), QUINTA[m[2]]]].filter(x => x[1]).sort((x, y) => (x[0] || 12) - (y[0] || 12)).forEach(([f, s]) => mete(s.map(v => v == null ? null : v + f)));
+  // Primero la mejor de cada zona del mástil, para que las variantes no sean casi iguales.
+  for (const [x, y] of [[0, 3], [3, 6], [6, 9], [9, 13]]) { const z = o.find(({ a }) => { const f = a.filter(k => k > 0), n = f.length ? Math.min(...f) : 0; return n >= x && n < y; }); if (z) mete(z.a); }
+  o.slice(0, 14).forEach(x => mete(x.a));
+  memo.set(c, l.slice(0, 12));
+  return memo.get(c);
 }
-export function dia(c, name, i = 0) {
-  const all = shapes(c), p = all[i % (all.length || 1)];
+export function diagrama(p) {
+  if (!p) return '<span class="note">Sin diagrama</span>';
+  const { d, ceja } = dedos(p) || { d: [], ceja: null }, mx = Math.max(...p.filter(v => v != null)), b = mx > 4 ? Math.min(...p.filter(v => v > 0)) : 1, y = v => 16 + (v - b + .5) * 15;
   let g = '';
-  if (p) {
-    const mx = Math.max(...p.filter(v => v != null)), b = mx > 4 ? Math.min(...p.filter(v => v > 0)) : 1;
-    for (let i = 0; i < 6; i++) g += `<path d="M${18 + i * 12} 16V76"/>`;
-    for (let i = 0; i < 5; i++) g += `<path d="M18 ${16 + i * 15}H78" stroke-width="${i || b > 1 ? 1 : 4}"/>`;
-    p.forEach((v, i) => { const x = 18 + i * 12; g += v == null ? `<text x="${x}" y="11">×</text>` : v === 0 ? `<circle cx="${x}" cy="8" r="3" fill="none"/>` : `<circle cx="${x}" cy="${16 + (v - b + .5) * 15}" r="5" class="dedo"/>`; });
-    if (b > 1) g += `<text x="7" y="28">${b}</text>`;
-    g = `<svg viewBox="0 0 90 82" stroke="currentColor" aria-hidden="true">${g}</svg>`;
-  } else g = '<span class="note">Sin diagrama</span>';
-  return `<button class="dia" data-dia="${esc(c)}" aria-label="${esc(name)}, otra posición">${g}<strong>${esc(name)}</strong></button>`;
+  for (let i = 0; i < 6; i++) g += `<path d="M${18 + i * 12} 16V76"/>`;
+  for (let i = 0; i < 5; i++) g += `<path d="M18 ${16 + i * 15}H78" stroke-width="${i || b > 1 ? 1 : 4}"/>`;
+  if (ceja) g += `<rect class="dedo" x="${13 + ceja[0] * 12}" y="${y(ceja[2]) - 5}" width="${(ceja[1] - ceja[0]) * 12 + 10}" height="10" rx="5"/>`;
+  p.forEach((v, i) => { const x = 18 + i * 12; g += v == null ? `<text x="${x}" y="11">×</text>` : v === 0 ? `<circle cx="${x}" cy="8" r="3" fill="none"/>` : `<circle cx="${x}" cy="${y(v)}" r="5.6" class="dedo"/>${d[i] ? `<text class="num" x="${x}" y="${y(v) + 3}">${d[i]}</text>` : ''}`; });
+  if (b > 1) g += `<text x="7" y="${y(b) + 4}">${b}</text>`;
+  return `<svg viewBox="0 0 90 82" stroke="currentColor" aria-hidden="true">${g}</svg>`;
 }
+export const clave = p => p.map(v => v ?? 'x').join(',');
+export const lee = p => p.map(v => v == null ? 'x' : v).join(' ');
+// Db y C# comparten digitación elegida.
+export const canon = c => c.replace(/(^|\/)([A-G][#b]?)/g, (q, a, r) => a + SH[pc(r)]);
+export function elegida(c, dig = {}) { const l = shapes(c), k = dig[canon(c)]; return l.find(p => clave(p) === k) || l[0]; }
+export const suena = p => p.map((v, i) => v == null ? null : CUERDA[i] + v).filter(x => x != null);
+export function dia(c, name, dig) {
+  const p = elegida(c, dig);
+  return `<button class="dia" data-dia="${esc(c)}" aria-label="${esc(name)}${p ? ', trastes ' + lee(p) : ''}. Ver variantes">${diagrama(p)}<strong>${esc(name)}</strong></button>`;
+}
+export const TIPOS = [['', 'Mayor'], ['m', 'Menor'], ['7', 'Séptima (7)'], ['m7', 'Menor séptima (m7)'], ['maj7', 'Séptima mayor (maj7)'], ['5', 'Quinta (5)'], ['sus2', 'sus2'], ['sus4', 'sus4'], ['7sus4', '7sus4'], ['6', 'Sexta (6)'], ['m6', 'Menor sexta (m6)'], ['add9', 'add9'], ['9', 'Novena (9)'], ['m9', 'Menor novena (m9)'], ['maj9', 'Novena mayor (maj9)'], ['11', 'Oncena (11)'], ['13', 'Trecena (13)'], ['7b9', '7b9'], ['7#9', '7#9'], ['dim', 'Disminuido (dim)'], ['dim7', 'Disminuido séptima (dim7)'], ['m7b5', 'Semidisminuido (m7b5)'], ['aug', 'Aumentado (aug)']];
+
 const FACIL = { C: 1, D: 1, G: 1, E: 1, Em: 1, A: 1, Am: 1, Dm: .9, E7: 1, A7: 1, D7: 1, G7: .8, C7: .7, B7: .6, Am7: 1, Em7: 1, Dm7: .8, Cmaj7: 1, Cadd9: 1, Fmaj7: .8, Dsus4: 1, Asus4: 1, Dsus2: 1, Asus2: 1 };
 export function bestCapo(s) {
   const c = chordsOf(s.x);
   let b = { c: 0, v: -1 };
   for (let i = 0; i < 8; i++) {
-    const v = c.reduce((a, x) => a + (FACIL[chord(x, (s.n || 0) - i, s.key, 'en').split('/')[0]] || 0), 0) / (c.length || 1) - i * .015;
+    const v = c.reduce((a, x) => a + (FACIL[chord(x, (s.n || 0) + (s.af || 0) - i, s.key, 'en').split('/')[0]] || 0), 0) / (c.length || 1) - i * .015;
     if (v > b.v + 1e-9) b = { c: i, v };
   }
   return b.c;
@@ -129,9 +199,8 @@ export function voice(s, lo, hi) {
 export function notes(c, n = 0) {
   const m = CH.exec(c);
   if (!m) return null;
-  const q = m[2], r = mod(pc(m[1]) + n), dis = /dim|°|b5/.test(q), th = /sus4/.test(q) ? 5 : /sus2/.test(q) ? 2 : esMenor(q) || /dim|°/.test(q) ? 3 : 4;
-  const a = [0, th, dis ? 6 : /aug|\+/.test(q) ? 8 : 7, /maj7/.test(q) ? 11 : /7/.test(q) ? 10 : 12, 12 + th];
-  return { bass: 36 + (m[3] ? mod(pc(m[3]) + n) : r), notes: a.map(x => 48 + r + x) };
+  const r = mod(pc(m[1]) + n), { t } = intervalos(m[2]), a = [...t].sort((x, y) => x - y);
+  return { bass: 36 + (m[3] ? mod(pc(m[3]) + n) : r), notes: [...a, 12, ...(a.length < 4 ? [12 + a[1]] : [])].map(x => 48 + r + x) };
 }
 
 // ---------- Importador ----------
@@ -214,6 +283,7 @@ export function limpia(s) {
   const r = { id: s.id, t: txt(s.t, 200) || 'Sin título', a: txt(s.a, 200), x: s.x.slice(0, 60000), key: KEYS.includes(s.key) ? s.key : guess(s.x), bpm: int(s.bpm, 40, 220, 90), lo: int(s.lo, 36, 80, 50), hi: int(s.hi, 36, 80, 64), n: int(s.n, -11, 11, 0), capo: int(s.capo, 0, 11, 0), u: int(s.u, 0, 9e15, 0) };
   if (s.mem) r.mem = txt(s.mem, 5000);
   if (/^[\w-]{11}$/.test(s.yt)) r.yt = s.yt;
+  if (s.af) r.af = int(s.af, 0, 4, 0);
   if (s.vel) r.vel = int(s.vel, 1, 20, 5);
   if (s.rg || r.lo !== 50 || r.hi !== 64) r.rg = 1;
   if (/^https?:\/\//.test(s.src)) r.src = txt(s.src, 500);
@@ -251,3 +321,10 @@ export function tituloWeb(t) {
   const p = t.split(/\s+[-–—|·]\s+|\s*[:,(){}\[\]]\s*|\s+by\s+/i).map(x => x.replace(/\b(la ?cuerda(\.net)?|cifra club|acordes ?web(\.com)?|e-chords(\.com)?|ultimate[- ]guitar(\.com)?|songsterr|chordify)\b/gi, ' ').replace(/(?<![\p{L}])(acordes|cifras?|letra|tablaturas?|chords?|tabs?|ver \d+|para (?:guitarra|ukelele|ukulele|piano|bajo))(?![\p{L}])/giu, ' ').replace(/^\W*(de|y|e|para|with lyrics)(?=\s|$)|\s(de|y|e|para)\s*$/gi, ' ').replace(/[@\s]+/g, ' ').replace(/^[\s\-–—|·]+|[\s\-–—|·]+$/g, '')).filter(x => /[\p{L}\d]/u.test(x) && !/^(y|e|o|de|para|and|with|lyrics|guitarra|piano|ukulele|ukelele|bajo|teclado)(\s(y|e|o|de|para|and|with|lyrics|guitarra|piano|ukulele|ukelele|bajo|teclado))*$/i.test(x));
   return p.length > 1 ? [p[0], p[1]] : [p[0] || t];
 }
+
+// ---------- Afinación y corrección ----------
+export const AFINA = [['Estándar', 0], ['½ tono abajo', 1], ['1 tono abajo', 2], ['1 tono y medio abajo', 3], ['2 tonos abajo', 4]].map(([t, n]) => [t, n, CUERDA.map(x => FL[mod(x - n)]).join(' ')]);
+// Una línea guardada, escrita en las posiciones que se ven en pantalla, y de vuelta.
+export const aVista = (l, s) => l.replace(/\[([^\]]+)\]/g, (q, c) => CH.test(c) ? `[${chord(c, vis(s), s.key, 'en')}]` : q);
+export const aGuardado = (l, s) => l.replace(/\[([^\]]+)\]/g, (q, c) => { const x = norm(c.trim()); return x ? `[${chord(x, -vis(s), shiftKey(s.key, vis(s)), 'en')}]` : q; });
+export const malos = l => [...l.matchAll(/\[([^\]]*)\]/g)].map(m => m[1]).filter(c => !norm(c.trim()));

@@ -26,13 +26,28 @@ test('conserva tablaturas', () => { const t = 'e|---0---3--|\nB|--1---1---|'; a.
 test('ChordPro', () => { const r = M.parse('{title: Prueba}\n{artist: Yo}\n{soc}\n[G]Hola [Lam]mundo\n{eoc}'); a.deepEqual(r.meta, { t: 'Prueba', a: 'Yo' }); a.equal(r.x, '#Coro\n[G]Hola [Am]mundo'); });
 test('estima el tono', () => { a.equal(M.guess('[G] [D] [Em] [C] [G]'), 'G'); a.equal(M.guess('[Am] [F] [C] [G] [E7] [Am]'), 'Am'); a.equal(M.guess('[F] [C] [Dm] [Bb] [F]'), 'F'); });
 test('sugiere cejilla y tono de voz', () => { a.equal(M.bestCapo({ x: '[F] [C] [Dm] [Bb] [F]', key: 'F' }), 3); a.equal(M.voice({ lo: 50, hi: 66 }, 45, 62), -4); a.equal(M.voice({ lo: 40, hi: 80 }, 45, 62), null); });
-test('cada diagrama contiene solo notas del acorde', () => {
-  const T = [40, 45, 50, 55, 59, 64];
-  for (const r of M.FL) for (const q of ['', 'm', '7', 'm7', 'maj7', 'sus4', 'sus2', 'dim', 'm7b5']) for (const s of M.shapes(r + q)) {
-    const n = new Set(M.notes(r + q).notes.map(M.mod)); if (q === 'm7b5') n.add(M.mod(M.pc(r) + 6));
-    s.forEach((f, i) => f != null && a.ok(n.has(M.mod(T[i] + f)), r + q + ' ' + s));
+test('toda posición suena solo con notas del acorde, con su bajo y cuatro dedos', () => {
+  const T = [40, 45, 50, 55, 59, 64]; let n = 0;
+  for (const r of M.FL) for (const [q] of [...M.TIPOS, ['7M'], ['7(9)'], ['m7(11)'], ['7(13)'], ['4'], ['5+']]) {
+    const c = r + q, l = M.shapes(c), { t, req } = M.intervalos(q), ok = new Set(t.map(x => M.mod(M.pc(r) + x)));
+    a.ok(l.length >= 3, `${c}: ${l.length} variantes`);
+    for (const p of l) {
+      n++; const so = p.map((f, i) => f == null ? null : M.mod(T[i] + f)).filter(x => x != null);
+      a.ok(so.every(x => ok.has(x)), c + ' ' + M.lee(p)); a.equal(so[0], M.pc(r), c + ' bajo ' + M.lee(p)); a.ok(req.every(x => so.includes(M.mod(M.pc(r) + x))), c + ' completo ' + M.lee(p));
+      const g = M.dedos(p); a.ok(g && Math.max(0, ...g.d) <= 4, c + ' dedos ' + M.lee(p)); const f = p.filter(x => x > 0); if (f.length) a.ok(Math.max(...f) - Math.min(...f) <= 3, c);
+    }
   }
+  console.log(n + ' posiciones revisadas');
 });
+test('las posiciones conocidas salen primero, con sus dedos', () => {
+  const L = c => M.lee(M.shapes(c)[0]);
+  for (const [c, p] of [['C', 'x 3 2 0 1 0'], ['G', '3 2 0 0 0 3'], ['F', '1 3 3 2 1 1'], ['Bm', 'x 2 4 4 3 2'], ['F#m', '2 4 4 2 2 2'], ['Bb', 'x 1 3 3 3 1']]) a.equal(L(c), p, c);
+  a.deepEqual(M.dedos([null, 3, 2, 0, 1, 0]).d, [0, 3, 2, 0, 1, 0]); a.deepEqual(M.dedos([1, 3, 3, 2, 1, 1]), { d: [1, 3, 4, 2, 1, 1], ceja: [0, 5, 1] });
+  for (const c of ['G/B', 'D/F#', 'C/E', 'Am/G']) { const p = M.shapes(c)[0]; a.ok(p, c); a.equal(M.mod(M.suena(p)[0]), M.pc(c.split('/')[1]), c + ' ' + M.lee(p)); }
+});
+test('intervalos', () => { const I = q => [...M.intervalos(q).t].sort((x, y) => x - y).join(); for (const [q, o] of [['', '0,4,7'], ['m', '0,3,7'], ['7M', '0,4,7,11'], ['maj9', '0,2,4,7,11'], ['m7', '0,3,7,10'], ['m7b5', '0,3,6,10'], ['dim7', '0,3,6,9'], ['9', '0,2,4,7,10'], ['add9', '0,2,4,7'], ['6', '0,4,7,9'], ['7(9)', '0,2,4,7,10'], ['7b9', '0,1,4,7,10'], ['sus4', '0,5,7'], ['7sus4', '0,5,7,10'], ['4', '0,5,7'], ['aug', '0,4,8'], ['5+', '0,4,8'], ['5', '0,7'], ['13', '0,4,7,9,10'], ['7#9', '0,3,4,7,10']]) a.equal(I(q), o, q); a.equal(M.norm('C7/9'), 'C7(9)'); a.equal(M.norm('C/G'), 'C/G'); });
+test('afinación: cambia posiciones sin cambiar el tono', () => { const s = { x: '[G]a', key: 'G', af: 1 }; a.match(M.sheet(s), />Ab</); a.equal(M.AFINA[1][2], 'Eb Ab Db Gb B Eb'.replace('B ', 'Bb ')); a.equal(M.AFINA[2][2], 'D G C F A D'); });
+test('corregir una línea va y vuelve en cualquier tono', () => { for (const k of ['G', 'Am', 'F', 'Bb', 'E']) for (let n = -6; n < 7; n++) { const s = { key: k, n, capo: 2 }, l = M.aGuardado('[Am]una [D/F#]prueba', { key: 'G' }); const v = M.aVista(l, s); a.equal(M.aVista(M.aGuardado(v, s), s), v); } a.deepEqual(M.malos('[G]a [H]b [Sol]c'), ['H']); });
 test('limpia datos ajenos y escapa la letra', () => {
   a.equal(M.limpia({ id: '"><img', x: 'a' }), null); const s = M.limpia({ id: 'a', t: 5, x: '<img src=x onerror=1>[G"]', key: 'zz', bpm: '9999', src: 'javascript:1', yt: '"' });
   a.equal(s.bpm, 220); a.equal(s.src, undefined); a.equal(s.yt, undefined); a.ok(!M.sheet(s).includes('<img'));

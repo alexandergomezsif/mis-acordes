@@ -23,6 +23,17 @@ Ese uso local guarda las canciones aparte. Cuando publiques la app, pásalas con
 
 La app instalada en iPhone o iPad puede guardar sus datos aparte de los del navegador. Elige una de las dos y úsala siempre.
 
+## Barra de la canción
+
+| Botón | Qué hace |
+|---|---|
+| Digitación | Variantes de cada acorde con los dedos numerados, y diccionario por nota, tipo y bajo. También se abre al tocar un acorde en la canción. |
+| Afinación | De estándar a 2 tonos abajo. Se puede conservar la posición o conservar el tono. |
+| Columnas | Ajustar a la pantalla, dividir, o dividir en pantalla completa, con altura y ancho. |
+| YouTube | Guarda el enlace con la canción y reproduce el video dentro de la app. |
+| Corregir | Toca una línea para cambiar sus acordes o su letra, en el tono que estás viendo. |
+| Imprimir | Imprime o guarda en PDF, en una o dos columnas, con o sin diagramas. |
+
 ## Qué depende de internet
 
 | Función | Sin internet |

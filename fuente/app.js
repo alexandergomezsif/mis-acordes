@@ -1,5 +1,5 @@
 import * as M from './musica.js';
-import { ctx, ref, Motor, Afinador, Pista } from './audio.js';
+import { ctx, ref, rasgueo, Motor, Afinador, Pista } from './audio.js';
 import * as D from './datos.js';
 import { codigo, normaliza, Anfitrion, Invitado } from './conexion.js';
 import qrcode from './vendor/qrcode.js';
@@ -7,7 +7,7 @@ import qrcode from './vendor/qrcode.js';
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
 const MUESTRA = { id: 'muestra', t: 'Carretera de abril', a: 'Canción de muestra', key: 'G', bpm: 92, lo: 50, hi: 66, u: 1, x: '#Intro\n[G] [D] [Em] [C]\n#Verso\n[G]Salgo temprano con [D]niebla en el cristal\n[Em]llevo tu nombre en la [C]maleta de metal\n[G]Cruza la tarde un [D]río sin volver\n[Em]y yo lo sigo hasta [C]verlo ama[D]necer\n#Coro\n[C]Carretera de a[D]bril, llévame [G]lejos\n[C]que la lluvia me en[D]señe a can[G]tar [G7]\n[C]Si me pierdo en la [D]curva del [Em]tiempo\n[Am]tu voz me sabrá encon[D]trar' };
-let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', name: '', bus: '', clave: '', cx: '', bk: 0 };
+let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
 
 let avT;
 const aviso = t => { $('aviso').textContent = t; $('aviso').hidden = false; clearTimeout(avT); avT = setTimeout(() => $('aviso').hidden = true, 4500); };
@@ -99,33 +99,33 @@ async function buscar() {
 const tocaSet = f => { const r = set(); f(r); r.u = ahora(); keep(); list(); };
 
 // ---------- Tocar ----------
-const forma = {};
+const afinado = s => M.AFINA[s.af || 0];
 function play() {
   const s = song();
   if (!s) { location.hash = 'agregar'; return; }
   const n = s.n || 0, k = M.shiftKey(s.key, n), z = M.secs(s.x), nm = x => M.keyName(x, modoK());
-  $('ti').textContent = s.t; $('au').textContent = s.a + (s.capo ? `${s.a ? ', ' : ''}cejilla ${s.capo}, posiciones de ${nm(M.shiftKey(s.key, n - s.capo))}` : '');
+  $('ti').textContent = s.t; $('au').textContent = [s.a, s.capo && 'cejilla ' + s.capo, s.af && 'afinación ' + afinado(s)[0].toLowerCase(), M.vis(s) !== n && 'posiciones de ' + nm(M.shiftKey(s.key, M.vis(s)))].filter(Boolean).join(', ');
   $('ky').textContent = nm(k);
-  $('sheet').innerHTML = M.sheet(s, { modo: S.nota }); $('sheet').className = S.ver;
-  $('paper').style.cssText = `--ls:${S.ls}px;--cs:${S.cs}px`;
+  $('sheet').innerHTML = M.sheet(s, { modo: S.nota }); $('sheet').className = S.ver + (corr ? ' corr' : '');
   $('jump').innerHTML = z.map((a, i) => `<button data-j="${i}">${esc(a.n)}</button>`).join(''); $('jump').hidden = z.length < 2;
   const b = M.bestCapo(s);
   opts($('capo'), CAPOS, s.capo || 0);
-  $('capoTip').textContent = b === (s.capo || 0) ? 'Ya usas las posiciones más fáciles.' : b ? `Con cejilla en el traste ${b} tocas con posiciones de ${nm(M.shiftKey(s.key, n - b))}.` : 'Sin cejilla quedan las posiciones más fáciles.';
+  $('capoTip').textContent = b === (s.capo || 0) ? 'Ya usas las posiciones más fáciles.' : b ? `Con cejilla en el traste ${b} tocas con posiciones de ${nm(M.shiftKey(s.key, n - b + (s.af || 0)))}.` : 'Sin cejilla quedan las posiciones más fáciles.';
   $('capoGo').disabled = b === (s.capo || 0); $('orig').disabled = !n;
   opts($('vlo'), NOTAS, S.vlo); opts($('vhi'), NOTAS, S.vhi); opts($('slo'), NOTAS, s.lo); opts($('shi'), NOTAS, s.hi);
   const v = M.voice(s, S.vlo, S.vhi);
   $('vTip').textContent = !s.rg ? 'Marca la nota más grave y la más aguda de la canción para calcular tu tono. Si no las sabes, usa Transportar.' : v == null ? 'La canción abarca más notas que tu voz. Revisa las notas marcadas.' : v === n ? 'Este tono queda dentro de tu voz.' : `Te queda mejor en ${nm(M.shiftKey(s.key, v))}: la nota más aguda sería ${M.midiName(s.hi + v)}.`;
   $('vGo').disabled = !s.rg || v == null || v === n;
-  const vis = n - (s.capo || 0), kv = M.shiftKey(s.key, vis);
-  $('dia').innerHTML = [...new Set(M.chordsOf(s.x).map(c => M.chord(c, vis, s.key, 'en')))].map(c => M.dia(c, S.nota === 'es' ? M.chord(c, 0, kv, 'es') : c, forma[c] || 0)).join('');
-  $('ls').value = S.ls; $('cs').value = S.cs; $('nota').value = S.nota; $('ver').value = S.ver; pintaVel(); pintaTrans();
+  const vis = M.vis(s), kv = M.shiftKey(s.key, vis);
+  $('dia').innerHTML = [...new Set(M.chordsOf(s.x).map(c => M.chord(c, vis, s.key, 'en')))].map(c => M.dia(c, S.nota === 'es' ? M.chord(c, 0, kv, 'es') : c, S.dig)).join('');
+  $('ls').value = S.ls; $('cs').value = S.cs; $('nota').value = S.nota; $('ver').value = S.ver; pintaVel(); pintaPaneles();
   if (document.activeElement !== $('mem')) $('mem').value = s.mem || '';
   $('bpm').value = s.bpm; $('bpmT').textContent = s.bpm + ' pulsos por minuto';
   const lv = $('loop').value; opts($('loop'), [['', 'Toda la canción'], ...z.map((a, i) => [i, a.n])], ''); if (lv !== '' && z[lv]) $('loop').value = lv;
   $('srcP').hidden = !s.src; if (s.src) $('src').href = s.src;
-  if (document.activeElement !== $('yt')) $('yt').value = s.yt ? 'https://youtu.be/' + s.yt : ''; $('ytGo').disabled = !s.yt;
-  seq = null; audioDe(s.id);
+  if (document.activeElement !== $('yt')) $('yt').value = s.yt ? 'https://youtu.be/' + s.yt : ''; $('ytGo').disabled = !s.yt; $('ytB').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.t + ' ' + s.a);
+  $('tune').innerHTML = cuerdas().map(a => `<button data-tn="${a[0]}">${a[1]}</button>`).join('');
+  seq = null; audioDe(s.id); maqueta('paper');
 }
 function upd(o) { const s = song(); Object.assign(s, o); s.u = ahora(); keep(); play(); if (sala?.host && sala.id === s.id) difunde(); }
 
@@ -136,7 +136,7 @@ const E = new Motor(() => ({ bpm: song().bpm, n: song().n || 0, seq: sacaSeq() }
   if (!el?.isConnected) return;
   $('sheet').querySelector('.now')?.classList.remove('now'); el.classList.add('now');
   const p = $('paper'), r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
-  if (!rolls.paper && (r.top < q.top + 20 || r.bottom > q.bottom - 90)) p.scrollTop += r.top - q.top - q.height * .3;
+  if (enCols(p) ? r.left < q.left || r.right > q.right : !rolls.paper && (r.top < q.top + 20 || r.bottom > q.bottom - 90)) trae(p, el, q.height * .3);
 }, () => {
   $('bas').classList.toggle('on', E.base); $('bas').textContent = E.base ? 'Detener base' : 'Oír base'; $('met').classList.toggle('on', E.click);
   if (!E.on) document.querySelectorAll('.now,.beats .on').forEach(x => x.classList.remove('now', 'on'));
@@ -159,15 +159,111 @@ function pintaTrans() {
   $('tpasos').innerHTML = PASOS.map(([d, t]) => `<button data-tono="${d}" ${d || n ? '' : 'disabled'}>${t}<strong>${esc(nm(d ? n + d : 0))}</strong></button>`).join('');
   $('tvoz').hidden = v == null || v === n; if (v != null) $('tvoz').textContent = 'Llevar a mi voz: ' + nm(v);
   $('tinfo').textContent = n ? `Estás ${Math.abs(n) / 2 === .5 ? 'medio tono' : String(Math.abs(n) / 2).replace('.', ',') + (Math.abs(n) === 2 ? ' tono' : ' tonos')} ${n < 0 ? 'abajo' : 'arriba'} del original.` : 'Estás en el tono original.';
-  $('tcapo').hidden = b === (s.capo || 0); $('tcapo').textContent = b ? `Acordes fáciles: cejilla ${b}, posiciones de ${nm(n - b)}` : 'Acordes fáciles: quitar la cejilla';
+  $('tcapo').hidden = b === (s.capo || 0); $('tcapo').textContent = b ? `Acordes fáciles: cejilla ${b}, posiciones de ${nm(n - b + (s.af || 0))}` : 'Acordes fáciles: quitar la cejilla';
 }
 const tono = d => { const s = enUso(); s.n = d ? ((s.n || 0) + d) % 12 : 0; s.u = ahora(); keep(); if ($('live').hidden) play(); else vivo(); if (sala?.host && sala.id === s.id) difunde(); };
 
+// ---------- Columnas ----------
+// La hoja se parte en columnas y se avanza hacia la derecha. "Ajustar" busca la letra más grande que cabe completa.
+const HOJA = { paper: 'sheet', lp: 'lsheet' }, enCols = p => p.classList.contains('encol');
+function maqueta(id) {
+  const p = $(id), q = $(HOJA[id]), c = S.col, L = id === 'lp' ? S.live : S.ls, A = id === 'lp' ? S.live * .9 : S.cs, on = c.m !== 'no';
+  if (!q || !p.clientHeight) return;
+  const letra = z => { p.style.setProperty('--ls', z + 'px'); p.style.setProperty('--cs', z * A / L + 'px'); };
+  p.classList.toggle('encol', on); q.style.cssText = ''; letra(L);
+  if (!on) return;
+  p.scrollTop = 0;
+  const e = getComputedStyle(p), an = p.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight), j = id === 'paper' && $('jump').offsetHeight ? $('jump').offsetHeight + 14 : 0;
+  const al = Math.max(110, (p.clientHeight - parseFloat(e.paddingTop) - parseFloat(e.paddingBottom) - j) * c.h / 100);
+  const arma = () => {
+    q.style.cssText = 'width:max-content;white-space:nowrap'; const w = Math.min(q.offsetWidth + 2, an);
+    q.style.cssText = `height:${al}px;width:${an}px;column-width:${Math.max(150, Math.min(an, w * c.w / 100))}px;column-gap:26px;column-fill:auto`;
+    return q.scrollWidth <= an + 2;
+  };
+  if (c.m === 'pantalla') { let a = 11, b = 46; for (let i = 0; i < 7; i++) { const k = (a + b) / 2; letra(k); if (arma()) a = k; else b = k; } letra(a); }
+  arma();
+}
+// Ancho real de cada paso: el navegador ensancha las columnas para llenar la hoja.
+const pasoCol = id => { const q = $(HOJA[id]), w = parseFloat(q.style.columnWidth) || q.clientWidth, n = Math.max(1, Math.floor((q.clientWidth + 26) / (w + 26))); return (q.clientWidth + 26) / n; };
+const finCol = p => p.scrollLeft + p.clientWidth >= p.scrollWidth - 4;
+const pasaCol = (id, d) => $(id).scrollBy({ left: d * pasoCol(id), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+function trae(p, el, m = 12) { const a = el.getBoundingClientRect(), b = p.getBoundingClientRect(); if (enCols(p)) p.scrollLeft += a.left - b.left - 16; else p.scrollTop += a.top - b.top - m; }
+let roT; const ro = new ResizeObserver(() => { cancelAnimationFrame(roT); roT = requestAnimationFrame(() => { if (S.col.m !== 'no') maqueta($('live').hidden ? 'paper' : 'lp'); }); }); ro.observe($('paper')); ro.observe($('lp'));
+function plena(v) {
+  document.body.classList.toggle('plena', v); $('pl').hidden = !v;
+  if (v) document.documentElement.requestFullscreen?.().catch(() => { }); else if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  if (!v && S.col.m === 'full') { S.col.m = 'normal'; keep(); }
+  maqueta('paper'); pintaPaneles();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('plena')) plena(false); });
+
+// ---------- Paneles de la barra ----------
+const PANEL = { tr: 'trans', byt: 'pyt', baf: 'paf', bco: 'pco', bim: 'pim' };
+function panel(b) { for (const k in PANEL) { const v = k === b && $(PANEL[k]).hidden; $(PANEL[k]).hidden = !v; $(k).classList.toggle('on', v); $(k).setAttribute('aria-expanded', v); } pintaPaneles(); }
+function pintaPaneles() {
+  const s = song(); if (!s) return;
+  pintaTrans();
+  $('paf').querySelector('div').innerHTML = M.AFINA.map(([t, n, c]) => `<label class="op1"><input type="radio" name="af" value="${n}" ${n === (s.af || 0) ? 'checked' : ''}><span>${t}<small>${c}</small></span></label>`).join('');
+  $('afm').value = S.afm;
+  document.querySelectorAll('[name=col]').forEach(x => x.checked = x.value === S.col.m);
+  $('ch').textContent = S.col.h + ' %'; $('cw').textContent = S.col.w + ' %';
+  $('iz').value = S.imp.z; $('ic').value = S.imp.c; $('id').checked = S.imp.d;
+}
+function afina(k) { const s = song(), d = k - (s.af || 0), o = { af: k }; if (S.afm === 'pos') o.n = ((s.n || 0) - d) % 12; upd(o); }
+function pct(k, d) { S.col[k] = Math.max(40, Math.min(100, S.col[k] + d)); if (S.col.m === 'no') S.col.m = 'normal'; keep(); pintaPaneles(); maqueta('paper'); }
+
+// ---------- Imprimir ----------
+function imprime() {
+  const s = song(), v = M.vis(s), kv = M.shiftKey(s.key, v), o = S.imp;
+  const d = o.d && S.ver !== 'nochords' ? '<div class="dias">' + [...new Set(M.chordsOf(s.x).map(c => M.chord(c, v, s.key, 'en')))].map(c => M.dia(c, S.nota === 'es' ? M.chord(c, 0, kv, 'es') : c, S.dig)).join('') + '</div>' : '';
+  $('hoja').innerHTML = `<h1>${esc(s.t)}</h1><p>${esc([s.a, 'Tono ' + M.keyName(M.shiftKey(s.key, s.n || 0), modoK()), s.capo && 'cejilla ' + s.capo, s.af && 'afinación ' + afinado(s)[0].toLowerCase()].filter(Boolean).join(', '))}</p>${d}<div class="${S.ver}" style="--ls:${o.z}pt;--cs:${o.z * .92}pt;column-count:${o.c};column-gap:24pt">${M.sheet(s, { modo: S.nota })}</div>`;
+  if (!window.print) return aviso('Este navegador no permite imprimir.');
+  window.print();
+}
+
+// ---------- Digitación ----------
+let digC = 'C';
+function digitacion(c) {
+  digC = c; const m = M.CH.exec(c), T = M.TIPOS.some(t => t[0] === m[2]) ? M.TIPOS : [[m[2], m[2]], ...M.TIPOS], R = M.SH.map((x, i) => [i, x === M.FL[i] ? `${x} (${M.es(x)})` : `${x} / ${M.FL[i]} (${M.es(x)})`]);
+  opts($('dr'), R, M.pc(m[1])); opts($('dt'), T, m[2]); opts($('db'), [['', 'El del acorde'], ...R], m[3] ? M.pc(m[3]) : '');
+  const l = M.shapes(c), e = M.elegida(c, S.dig);
+  $('dn1').textContent = S.nota === 'es' ? M.chord(c, 0, M.flat(m[1]) ? 'F' : 'G', 'es') : c;
+  $('dno').textContent = 'Notas: ' + [...new Set([m[3] && M.pc(m[3]), ...M.intervalos(m[2]).t.map(x => M.mod(M.pc(m[1]) + x))].filter(x => x != null))].map(x => (/b/.test(m[1]) || M.flat(m[1] + (M.esMenor(m[2]) ? 'm' : '')) ? M.FL : M.SH)[x]).join(', ');
+  $('dl').innerHTML = l.map((p, i) => `<button data-v="${i}" class="${p === e ? 'on' : ''}" aria-pressed="${p === e}">${M.diagrama(p)}<strong>${p === e ? 'En uso' : 'Variante ' + (i + 1)}</strong><small>${M.lee(p)}</small></button>`).join('') || '<p>No encontré una posición cómoda para este acorde. Prueba sin el bajo.</p>';
+  if (!$('dig').open) $('dig').showModal();
+}
+const digCambia = () => { const b = $('db').value; digitacion(M.SH[$('dr').value] + $('dt').value + (b === '' || b === $('dr').value ? '' : '/' + M.SH[b])); };
+$('dl').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const p = M.shapes(digC)[b.dataset.v]; S.dig[M.canon(digC)] = M.clave(p); keep(); rasgueo(M.suena(p)); digitacion(digC); if (!$('v-tocar').hidden) play(); };
+
+// ---------- Corregir ----------
+let corr = false, linR = 0; const previo = new Map();
+function corrige(v) { corr = v; $('cbar').hidden = !v; $('bed').classList.toggle('on', v); $('sheet').classList.toggle('corr', v); if (v) halt(); $('undo').disabled = !previo.get(song()?.id)?.length; }
+function abreLinea(i) {
+  const s = song(), l = s.x.split('\n')[i]; if (l == null) return;
+  linR = i; const t = l[0] === '#'; $('lti').textContent = t ? 'Nombre de la sección' : 'Corregir línea'; $('ltx').value = t ? l.slice(1).trim() : M.aVista(l, s); $('lay').hidden = t; vistaLinea(); $('lin').dataset.t = t ? 1 : ''; $('lin').showModal(); $('ltx').focus();
+}
+function vistaLinea() { const s = song(), b = M.malos($('ltx').value); $('lpv').innerHTML = $('lay').hidden ? '' : M.sheet({ x: M.aGuardado($('ltx').value, s).replace(/^#/gm, ' '), key: s.key, n: s.n, capo: s.capo, af: s.af }, { modo: S.nota }).replace(/<h3[^>]*>.*?<\/h3>/, ''); $('lma').textContent = b.length ? 'No reconozco este acorde: ' + b.map(x => x || 'vacío').join(', ') : ''; $('lok').disabled = !!b.length; }
+function cambiaX(f) { const s = song(), l = s.x.split('\n'), h = previo.get(s.id) || []; h.push(s.x); previo.set(s.id, h.slice(-40)); f(l); upd({ x: l.join('\n') }); corrige(true); }
+const guardaLinea = () => { const v = $('ltx').value.replace(/\r/g, ''), t = $('lin').dataset.t, s = song(); $('lin').close(); cambiaX(l => l.splice(linR, 1, ...(t ? ['#' + v.replace(/\n/g, ' ').trim()] : M.aGuardado(v, s).split('\n')))); };
+$('ltx').oninput = vistaLinea;
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
 function rueda(id, btn, v) {
   cancelAnimationFrame(rolls[id]); rolls[id] = 0;
-  $(btn).classList.toggle('on', v); $(btn).textContent = v ? 'Detener' : 'Desplazar';
-  if (v) {
-    const p = $(id); let y = p.scrollTop, l = performance.now();
+  $(btn).classList.toggle('on', v); $(btn).textContent = v ? 'Detener' : 'Desplazar'; if (id === 'paper') $('plr').textContent = $(btn).textContent;
+  const p = $(id);
+  if (v && enCols(p) && p.scrollWidth <= p.clientWidth + 4) { aviso('La canción completa cabe en la pantalla.'); return rueda(id, btn, false); }
+  if (v && enCols(p)) {
+    // Cada columna se queda el tiempo que tardaría en pasar a esa velocidad.
+    let y = 0, l = performance.now();
+    const go = t => {
+      y += vel() * 4 * Math.min(.1, (t - l) / 1000); l = t;
+      if (y >= $(HOJA[id]).clientHeight) { y = 0; if (finCol(p)) return rueda(id, btn, false); pasaCol(id, 1); }
+      rolls[id] = requestAnimationFrame(go);
+    };
+    rolls[id] = requestAnimationFrame(go);
+  } else if (v) {
+    let y = p.scrollTop, l = performance.now();
     const go = t => {
       if (Math.abs(p.scrollTop - y) > 4) y = p.scrollTop;
       y += vel() * 4 * Math.min(.1, (t - l) / 1000); l = t; p.scrollTop = y;
@@ -181,10 +277,11 @@ function rueda(id, btn, v) {
 
 // Afinador
 const CUERDAS = [[40, 'Mi grave'], [45, 'La'], [50, 'Re'], [55, 'Sol'], [59, 'Si'], [64, 'Mi aguda']];
-$('tune').innerHTML = CUERDAS.map(a => `<button data-tn="${a[0]}">${a[1]}</button>`).join('');
+// Con la guitarra más grave, el afinador espera las cuerdas de esa afinación.
+const cuerdas = () => { const k = song()?.af || 0; return CUERDAS.map(([m, t]) => k ? [m - k, M.midiName(m - k)] : [m, t]); };
 const AF = new Afinador(r => {
   if (!r) { $('acen').textContent = 'Escuchando'; return; }
-  const ok = Math.abs(r.cents) <= 5, c = CUERDAS.find(x => x[0] === r.midi);
+  const ok = Math.abs(r.cents) <= 5, c = cuerdas().find(x => x[0] === r.midi);
   $('anote').textContent = r.name; $('ag').style.left = 50 + r.cents + '%';
   $('acen').textContent = (c ? `Cuerda ${c[1]}. ` : '') + (ok ? 'Afinada' : r.cents < 0 ? `Sube ${-r.cents} cents` : `Baja ${r.cents} cents`);
 });
@@ -277,28 +374,29 @@ function guarda() {
 let li = 0, lids = [];
 function vivo() {
   const s = song(lids[li]), n = s.n || 0;
-  $('lt').textContent = s.t; $('lk').textContent = 'Tono ' + M.keyName(M.shiftKey(s.key, n), modoK()) + (s.capo ? ', cejilla ' + s.capo : ''); $('lmem').textContent = s.mem || ''; $('lmem').hidden = !s.mem;
-  $('lp').innerHTML = M.sheet(s, { modo: S.nota }); $('lp').className = S.ver; $('lp').style.cssText = `--ls:${S.live}px;--cs:${S.live * .9}px`;
+  $('lt').textContent = s.t; $('lk').textContent = 'Tono ' + M.keyName(M.shiftKey(s.key, n), modoK()) + (s.capo ? ', cejilla ' + s.capo : '') + (s.af ? ', afinación ' + afinado(s)[0].toLowerCase() : ''); $('lmem').textContent = s.mem || ''; $('lmem').hidden = !s.mem;
+  $('lp').innerHTML = `<div id="lsheet" class="${S.ver}">${M.sheet(s, { modo: S.nota })}</div>`; maqueta('lp');
   $('ln').textContent = `${li + 1} de ${lids.length}` + (lids[li + 1] ? '. Sigue: ' + song(lids[li + 1]).t : ''); $('la').disabled = !li; $('lb').disabled = li >= lids.length - 1;
   $('lky').textContent = M.keyName(M.shiftKey(s.key, n), modoK()); pintaVel();
 }
 function enVivo(id) {
-  halt(); video(false);
+  halt(); corrige(false); video(false);
   const r = set().ids.filter(i => S.songs.some(s => s.id === i)); lids = id && !r.includes(id) ? [id] : r;
   if (!lids.length) return;
-  li = Math.max(0, lids.indexOf(id)); $('live').hidden = false; vivo(); $('lp').scrollTop = 0; $('lp').focus(); pantalla(true);
+  li = Math.max(0, lids.indexOf(id)); $('live').hidden = false; vivo(); $('lp').scrollTop = $('lp').scrollLeft = 0; $('lp').focus(); pantalla(true);
   if (sala?.host) { sala.id = lids[li]; sala.i = 0; difunde(); }
 }
-const mueve = d => { const k = li + d; if (k < 0 || k >= lids.length) return; rueda('lp', 'lroll', false); li = k; vivo(); $('lp').scrollTop = 0; if (sala?.host) { sala.id = lids[li]; sala.i = 0; difunde(); } };
+const mueve = d => { const k = li + d; if (k < 0 || k >= lids.length) return; rueda('lp', 'lroll', false); li = k; vivo(); $('lp').scrollTop = $('lp').scrollLeft = 0; if (sala?.host) { sala.id = lids[li]; sala.i = 0; difunde(); } };
 // Pedales Bluetooth: se comportan como un teclado que envía flechas o avance de página.
 addEventListener('keydown', e => {
   if ($('live').hidden) return;
   const p = $('lp'), h = p.clientHeight * .8;
+  if (enCols(p) && /^(Arrow|Page)/.test(e.key)) { e.preventDefault(); const d = /Right|Down/.test(e.key) ? 1 : -1; if (d > 0 ? finCol(p) : p.scrollLeft < 5) mueve(d); else p.scrollBy({ left: d * Math.max(1, Math.floor(p.clientWidth / pasoCol('lp'))) * pasoCol('lp') }); return; }
   if (e.key === 'Escape') $('lx').click();
   else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); if (p.scrollTop + p.clientHeight >= p.scrollHeight - 5) mueve(1); else p.scrollTop += h; }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); if (p.scrollTop < 5) mueve(-1); else p.scrollTop -= h; }
 });
-const arriba = p => { const y = p.getBoundingClientRect().top + p.clientHeight * .25; let i = 0; for (const s of p.querySelectorAll('.sec')) if (s.getBoundingClientRect().top <= y) i = +s.dataset.i; return i; };
+const arriba = p => { if (enCols(p)) { const x = p.getBoundingClientRect().left + pasoCol('lp') * .5; let i = 0; for (const h of p.querySelectorAll('.sec h3')) if (h.getBoundingClientRect().left <= x) i = +h.parentNode.dataset.i; return i; } const y = p.getBoundingClientRect().top + p.clientHeight * .25; let i = 0; for (const s of p.querySelectorAll('.sec')) if (s.getBoundingClientRect().top <= y) i = +s.dataset.i; return i; };
 $('lp').addEventListener('scroll', () => { if (!sala?.host || $('live').hidden) return; const i = arriba($('lp')); if (i !== sala.i) { sala.i = i; difunde(true); } }, { passive: true });
 
 // ---------- Sesión ----------
@@ -322,8 +420,8 @@ function pintaSala(mueveA = true) {
   const best = M.bestCapo(s), z = M.secs(s.x); sala.i = Math.max(0, Math.min(sala.i || 0, z.length - 1));
   $('st').textContent = s.t + ', ' + M.keyName(M.shiftKey(s.key, s.n || 0), modoK());
   opts($('sk'), CAPOS.map(([i, t]) => [i, t + (i === best ? ' (sugerida)' : '')]), sala.capo || 0);
-  const f = JSON.stringify([s.id, s.x, s.key, s.n, sala.capo, S.sver, S.nota]);
-  if (sala.f !== f) { sala.f = f; $('sh').innerHTML = M.sheet(s, { n: (s.n || 0) - (sala.capo || 0), modo: S.nota }); }
+  const f = JSON.stringify([s.id, s.x, s.key, s.n, s.af, sala.capo, S.sver, S.nota]);
+  if (sala.f !== f) { sala.f = f; $('sh').innerHTML = M.sheet(s, { n: (s.n || 0) - (sala.capo || 0) + (s.af || 0), modo: S.nota }); }
   $('sh').className = S.sver; $('sh').style.cssText = `--ls:${S.sz}px;--cs:${S.sz * .9}px`;
   $('sh').querySelectorAll('.sec').forEach(x => x.classList.toggle('act', +x.dataset.i === sala.i));
   if (sala.host) { $('sc').textContent = sala.code; opts($('ss'), (set().ids.length ? [...new Set([...set().ids, s.id])] : S.songs.map(x => x.id)).map(i => [i, song(i).t]), s.id); $('sp').disabled = !sala.i && $('ss').selectedIndex === 0; $('sn').disabled = sala.i >= z.length - 1 && $('ss').selectedIndex === $('ss').length - 1; }
@@ -413,7 +511,7 @@ function route() {
   const x = location.hash.slice(1), v = V[x] ? x : 'canciones';
   for (const k in V) $('v-' + k).hidden = k !== v;
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  if (v !== 'tocar') { halt(); video(false); if (AF.on) mic(); $('tools').classList.remove('open'); }
+  if (v !== 'tocar') { halt(); corrige(false); if (document.body.classList.contains('plena')) plena(false); video(false); if (AF.on) mic(); $('tools').classList.remove('open'); }
   V[v]();
 }
 addEventListener('hashchange', route);
@@ -425,7 +523,12 @@ const ON = {
   setRen: () => { const n = prompt('Nuevo nombre', set().name)?.trim(); if (n) tocaSet(r => r.name = n.slice(0, 80)); },
   setDel: () => { const r = set(); if (confirm(`¿Borrar el repertorio "${r.name}"? Las canciones se conservan.`)) { S.del[r.id] = ahora(); S.sets = S.sets.filter(s => s !== r); sano(); keep(); list(); } },
   dn: () => tono(-1), up: () => tono(1), ld: () => tono(-1), lu: () => tono(1), vm: () => ponVel(vel() - 1), vp: () => ponVel(vel() + 1), lvm: () => ponVel(vel() - 1), lvp: () => ponVel(vel() + 1),
-  tr: () => { const v = $('trans').hidden; $('trans').hidden = !v; $('tr').classList.toggle('on', v); $('tr').setAttribute('aria-expanded', v); pintaTrans(); }, talta: () => tono(-2), tbaja: () => tono(2), tvoz: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), tcapo: () => upd({ capo: M.bestCapo(song()) }), scr: () => rueda('paper', 'scr', !rolls.paper), bas: () => { if (P.playing) P.stop(); E.set('base', !E.base); }, met: () => E.set('click', !E.click), liv: () => enVivo(song().id), toolBtn: () => $('tools').classList.add('open'), toolX: () => $('tools').classList.remove('open'),
+  tr: () => panel('tr'), byt: () => panel('byt'), baf: () => panel('baf'), bco: () => panel('bco'), bim: () => panel('bim'),
+  bdg: () => { const s = song(), c = M.chordsOf(s.x)[0]; digitacion(c ? M.chord(c, M.vis(s), s.key, 'en') : 'C'); }, doir: () => rasgueo(M.suena(M.elegida(digC, S.dig) || [])), igo: imprime,
+  chm: () => pct('h', -5), chp: () => pct('h', 5), cwm: () => pct('w', -5), cwp: () => pct('w', 5), plx: () => plena(false), pla: () => pasaCol('paper', -1), plb: () => pasaCol('paper', 1), plr: () => rueda('paper', 'scr', !rolls.paper),
+  bed: () => corrige(!corr), cfin: () => corrige(false), undo: () => { const h = previo.get(song().id); if (h?.length) { upd({ x: h.pop() }); corrige(true); } }, ctodo: () => { corrige(false); $('edit').click(); },
+  lok: guardaLinea, lbo: () => { $('lin').close(); cambiaX(l => l.splice(linR, 1)); }, lmas: () => { $('lin').close(); cambiaX(l => l.splice(linR + 1, 0, 'Nueva línea')); abreLinea(linR + 1); },
+  talta: () => tono(-2), tbaja: () => tono(2), tvoz: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), tcapo: () => upd({ capo: M.bestCapo(song()) }), scr: () => rueda('paper', 'scr', !rolls.paper), bas: () => { if (P.playing) P.stop(); E.set('base', !E.base); }, met: () => E.set('click', !E.click), liv: () => enVivo(song().id), toolBtn: () => $('tools').classList.add('open'), toolX: () => $('tools').classList.remove('open'),
   capoGo: () => upd({ capo: M.bestCapo(song()) }), orig: () => upd({ n: 0 }), vGo: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), mic,
   tap: () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2000) taps = []; taps = [...taps.slice(-7), t]; if (taps.length > 2) upd({ bpm: Math.max(40, Math.min(220, Math.round(60000 * (taps.length - 1) / (t - taps[0])))) }); },
   edit: () => { const s = song(); nueva(s.t, s.a, s.x); ed = s.id; $('addT').textContent = 'Editar canción'; go('agregar'); },
@@ -437,7 +540,7 @@ const ON = {
     if (!pegaHtml(t) && !pegaHtml(h)) { $('ax').value = t; manual = false; prev(); }
   } catch { $('ax').focus(); aviso('Mantén pulsado el cuadro de texto y elige Pegar.'); } },
   pplay: suena, pdel: async () => { await D.borrar('audio', song().id); audioDe(song().id, true); }, semGo: () => { $('sem').value = song().n || 0; audU(); },
-  pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); $('tools').classList.remove('open'); },
+  pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); panel(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lx: () => { rueda('lp', 'lroll', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
@@ -452,8 +555,8 @@ document.addEventListener('click', e => {
   if (d.open) { cierraMenu(); S.cur = d.open; keep(); go('tocar'); $('paper').scrollTop = 0; }
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
   for (const [k, q] of [['upp', -1], ['dwn', 1]]) if (d[k]) tocaSet(r => { const i = +d[k]; [r.ids[i], r.ids[i + q]] = [r.ids[i + q], r.ids[i]]; });
-  if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.tn) ref(+d.tn); if (d.dia) { forma[d.dia] = (forma[d.dia] || 0) + 1; play(); }
-  if (d.j) { const x = $('sheet').querySelector(`[data-i="${d.j}"]`), p = $('paper'); p.scrollTop += x.getBoundingClientRect().top - p.getBoundingClientRect().top - 12; }
+  if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.tn) ref(+d.tn); if (d.dia) digitacion(d.dia); if (d.cierra) $(d.cierra).close();
+  if (d.j) { const x = $('sheet').querySelector(`[data-i="${d.j}"]`), p = $('paper'); trae(p, x); }
 });
 $('sh').addEventListener('click', e => { const x = e.target.closest('.sec'); if (x && sala?.host) { sala.i = +x.dataset.i; difunde(true); } });
 $('find').oninput = () => { pide++; list(); menu(); }; $('find').onfocus = () => { if ($('menu').hidden) menu(); };
@@ -473,12 +576,18 @@ const num = (i, k) => $(i).onchange = e => upd({ [k]: +e.target.value }); num('c
 $('bpm').oninput = e => { song().bpm = +e.target.value; $('bpmT').textContent = e.target.value + ' pulsos por minuto'; }; $('bpm').onchange = e => upd({ bpm: +e.target.value });
 $('mem').oninput = e => { const s = song(); s.mem = e.target.value; s.u = ahora(); keep(); };
 for (const i of ['vlo', 'vhi']) $(i).onchange = e => { S[i] = +e.target.value; keep(); play(); };
-for (const i of ['ls', 'cs']) $(i).oninput = e => { S[i] = +e.target.value; $('paper').style.setProperty('--' + i, S[i] + 'px'); keep(); };
+for (const i of ['ls', 'cs']) $(i).oninput = e => { S[i] = +e.target.value; maqueta('paper'); keep(); };
 for (const i of ['nota', 'ver']) $(i).onchange = e => { S[i] = e.target.value; keep(); play(); };
 $('spd').oninput = e => ponVel(+e.target.value); $('loop').onchange = () => { seq = null; E.beat = 0; };
 $('file').onchange = async e => { const f = e.target.files[0], id = song().id; if (!f) return; try { await D.guardar('audio', id, { name: f.name, blob: f }); audioDe(id, true); } catch { $('fname').textContent = 'No hay espacio para guardar ese archivo.'; } };
 $('ppos').oninput = () => arr = true; $('ppos').onchange = e => { arr = false; if (P.dur) P.seek(e.target.value / 1000 * P.dur); }; $('rate').oninput = $('sem').oninput = audU;
-$('yt').onchange = e => { const v = e.target.value.trim(), id = M.ytId(v); $('ytM').textContent = v && !id ? 'Ese enlace no es de un video de YouTube.' : ''; if (!v || id) { const s = song(); if (id) s.yt = id; else delete s.yt; $('yt').blur(); upd({}); video(false); } };
+$('yt').onchange = e => { const v = e.target.value.trim(), id = M.ytId(v); $('ytM').textContent = v && !id ? 'Ese enlace no es de un video de YouTube.' : ''; if (!v || id) { const s = song(); if (id) s.yt = id; else delete s.yt; $('yt').blur(); upd({}); video(!!id); if (id) panel(); } };
+$('yt').addEventListener('paste', () => setTimeout(() => $('yt').onchange({ target: $('yt') }), 0));
+$('paf').onchange = e => { if (e.target.name === 'af') afina(+e.target.value); else { S.afm = e.target.value; keep(); } };
+$('pco').onchange = e => { S.col.m = e.target.value; keep(); if (S.col.m === 'full') { panel(); plena(true); } else { $('paper').scrollLeft = 0; maqueta('paper'); } };
+$('pim').onchange = () => { S.imp = { z: +$('iz').value, c: +$('ic').value, d: $('id').checked }; keep(); };
+for (const i of ['dr', 'dt', 'db']) $(i).onchange = digCambia;
+$('sheet').addEventListener('click', e => { if (corr) { const x = e.target.closest('[data-r]'); if (x) abreLinea(+x.dataset.r); return; } const b = e.target.closest('b[data-c]'), s = song(); if (b) digitacion(M.chord(b.dataset.c, M.vis(s), s.key, 'en')); });
 $('sv').onchange = e => { S.sver = e.target.value; keep(); pintaSala(); }; $('sk').onchange = e => { sala.capo = +e.target.value; pintaSala(); }; $('ss').onchange = e => { sala.id = e.target.value; sala.i = 0; difunde(); };
 $('bkIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; let r = false; try { r = recibe(JSON.parse(await f.text())); } catch { } e.target.value = ''; aviso(r || 'Ese archivo no es un respaldo de Mis Acordes. No se cambió nada.'); equipos(); };
 addEventListener('beforeunload', e => { if (sala?.host) e.preventDefault(); });
@@ -488,7 +597,7 @@ const LOCAL = location.protocol === 'file:';
 (async () => {
 try {
   const o = await D.leer('kv', 'estado');
-  if (o) { const b = M.limpiaBib(o); S = { ...S, ...o, ...(b || {}) }; }
+  if (o) { const b = M.limpiaBib(o); S = { ...S, ...o, ...(b || {}) }; if (S.col.m === 'full') S.col.m = 'normal'; }
 } catch { aviso('Este navegador no permite guardar. Revisa que no estés en una ventana privada.'); }
 sano(); pane('tono'); nueva(); route();
 navigator.storage?.persist?.().catch(() => { });
