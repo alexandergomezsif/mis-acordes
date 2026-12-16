@@ -6,7 +6,7 @@ Cancionero web para guitarra y voz. Funciona en iPhone, iPad, PC y Android, y ab
 
 Descomprime el archivo y abre `index.html` con doble clic en Brave. Todo funciona, salvo el botón de importación y posiblemente YouTube y el buscador de Google, que pueden exigir una dirección web.
 
-Ese uso local guarda las canciones aparte. Cuando publiques la app, pásalas con Equipos, Guardar respaldo.
+Ese uso local guarda las canciones aparte. Cuando publiques la app, pásalas con Perfil, Guardar una copia en un archivo.
 
 ## Publicar en GitHub Pages
 
@@ -17,9 +17,9 @@ Ese uso local guarda las canciones aparte. Cuando publiques la app, pásalas con
 
 ## Primeros pasos en cada equipo
 
-1. Abre la dirección y entra a Equipos. Espera el mensaje que confirma que la app quedó guardada.
+1. Abre la dirección y entra a Perfil, Abrir la app como un icono. Espera el mensaje que confirma que la app quedó guardada.
 2. iPhone y iPad: Compartir, Agregar a inicio. Android y PC: menú de Brave, Instalar.
-3. Para pasar tus canciones de un equipo a otro, abre Equipos en ambos y usa Sincronizar.
+3. Para pasar tus canciones de un equipo a otro, entra con tu usuario en cada uno (o usa Perfil, Opciones avanzadas, en ambos).
 
 La app instalada en iPhone o iPad puede guardar sus datos aparte de los del navegador. Elige una de las dos y úsala siempre.
 
@@ -56,21 +56,21 @@ Las sesiones y la sincronización conectan los equipos de forma directa. El serv
 
 ## Menú de resultados por página
 
-La app ya trae activado un buscador de Google (constante `CX` en `fuente/app.js`). Si lo quieres reemplazar, hay dos vías. Para desactivarlo, borra el identificador en Equipos y toca Activar.
+La app ya trae activado un buscador de Google (constante `CX` en `fuente/app.js`). Si lo quieres reemplazar, hay dos vías. Para desactivarlo, borra el identificador en Perfil, Opciones avanzadas, y toca Activar.
 
 ### Google (gratis, con anuncios de Google, sin tarjeta ni servidor)
 
 1. Entra a https://programmablesearchengine.google.com/controlpanel/create con tu cuenta de Google.
-2. En los sitios donde buscar, agrega uno por uno los que muestra la app en Equipos. Deben ir como dominio completo, por ejemplo `*.lacuerda.net/*`.
+2. En los sitios donde buscar, agrega uno por uno los que muestra la app en Perfil, Opciones avanzadas. Deben ir como dominio completo, por ejemplo `*.lacuerda.net/*`.
 3. Crea el buscador y copia el código que entrega.
-4. En la app: Equipos, Buscar en las páginas, pega el código y toca Activar. Repite este paso en cada equipo.
+4. En la app: Perfil, Opciones avanzadas, pega el código y toca Activar. Repite este paso en cada equipo.
 
 ### Brave Search API (sin anuncios, con tarjeta)
 
 1. Crea una clave en Brave Search API, plan Search. Revisa el precio vigente y carga solo el crédito que quieras gastar.
 2. Crea un Worker en Cloudflare y pega `buscador/worker.js`.
 3. Agrega los secretos `BRAVE_KEY` y `CLAVE`, y la variable `ORIGEN` con `https://TU-USUARIO.github.io`.
-4. En la app: Equipos, Buscar en las páginas, Usar Brave Search API.
+4. En la app: Perfil, Opciones avanzadas, Usar Brave Search API.
 
 Cada búsqueda gasta entre una y tres consultas. Ambas vías entregan enlaces; no copian las canciones.
 
