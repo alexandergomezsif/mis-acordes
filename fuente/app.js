@@ -297,7 +297,7 @@ function digitacion(c) {
   if (!$('dig').open) $('dig').showModal();
 }
 const digCambia = () => { const b = $('db').value; digitacion(M.SH[$('dr').value] + $('dt').value + (b === '' || b === $('dr').value ? '' : '/' + M.SH[b])); };
-$('dl').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const p = M.shapes(digC)[b.dataset.v]; S.dig[M.canon(digC)] = M.clave(p); keep(); rasgueo(M.suena(p)); digitacion(digC); if (!$('v-tocar').hidden) play(); };
+$('dl').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const p = M.shapes(digC)[b.dataset.v]; S.dig[M.canon(digC)] = M.clave(p); keep(); rasgueo(M.suena(p)); digitacion(digC); if (!$('v-tocar').hidden && $('live').hidden) play(); };
 
 // ---------- Corregir ----------
 let corr = false, linR = 0; const previo = new Map();
@@ -824,7 +824,13 @@ document.addEventListener('click', e => {
   if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.fondo || d.tinte) { if (d.fondo) S.fondo = d.fondo; else S.tinte = d.tinte; keep(); viste(); } if (d.tn) ref(+d.tn); if (d.dia) digitacion(d.dia); if (d.cierra) $(d.cierra).close();
   if (d.j) { const x = $('sheet').querySelector(`[data-i="${d.j}"]`), p = $('paper'); trae(p, x); }
 });
-$('sh').addEventListener('click', e => { const x = e.target.closest('.sec'); if (x && sala?.host) { sala.i = +x.dataset.i; difunde(true); } });
+// En vivo, tocar un acorde muestra su digitación. Si la letra iba bajando, espera y sigue al cerrar el cuadro.
+$('lp').addEventListener('click', e => {
+  const b = e.target.closest('b[data-c]'), s = song(lids[li]); if (!b || !s) return;
+  if (rolls.lp) { rueda('lp', 'lroll', false); $('dig').addEventListener('close', () => { if (!$('live').hidden && !rolls.lp) rueda('lp', 'lroll', true); }, { once: true }); }
+  digitacion(M.chord(b.dataset.c, M.vis(s), s.key, 'en'));
+});
+$('sh').addEventListener('click', e => { const b = e.target.closest('b[data-c]'), s = sala?.song; if (b && s) return digitacion(M.chord(b.dataset.c, (s.n || 0) - (sala.capo || 0) + (s.af || 0), s.key, 'en')); const x = e.target.closest('.sec'); if (x && sala?.host) { sala.i = +x.dataset.i; difunde(true); } });
 $('find').oninput = () => { pide++; list(); menu(); };
 $('find').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } };
 $('v-canciones').addEventListener('keydown', e => {
