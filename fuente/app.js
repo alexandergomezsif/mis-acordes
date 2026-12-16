@@ -320,7 +320,7 @@ async function suena() {
 const YO = 'https://www.youtube.com', Y = { id: null, t: 0, a: null, b: null, ok: false, salto: 0 };
 const yManda = m => $('vmar').firstElementChild?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...m }), YO);
 const yHaz = (func, ...args) => yManda({ event: 'command', func, args });
-const yDice = t => { $('vmsg').textContent = t; $('vmsg').hidden = !t; };
+const yDice = (t, sale) => { $('vmsg').textContent = t; $('vmsg').hidden = !t; if (sale) { const a = document.createElement('a'); a.href = 'https://www.youtube.com/watch?v=' + Y.id; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir en YouTube'; $('vmsg').append(' ', a); } vPone(); };
 const minu = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function video(v) {
   const id = v && song()?.yt || null;
@@ -328,7 +328,7 @@ function video(v) {
   if (id && id === Y.id) return vPone();
   clearInterval(Y.saluda); Object.assign(Y, { id, t: 0, a: null, b: null, ok: false }); $('vmar').innerHTML = ''; yDice(''); vabT(); $('vvel').value = 1; vPanel();
   if (!id) return;
-  if (LOCAL) yDice('YouTube no reproduce videos en un archivo abierto del equipo. Usa la app publicada.');
+  if (LOCAL) yDice('YouTube no reproduce videos en un archivo abierto del equipo. Usa la app publicada.', true);
   const f = document.createElement('iframe'), q = new URLSearchParams({ playsinline: 1, enablejsapi: 1, autoplay: 1, rel: 0 });
   if (!LOCAL) q.set('origin', location.origin);
   f.title = 'Video de YouTube: ' + song().t; f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -340,7 +340,7 @@ addEventListener('message', e => {
   if (e.origin !== YO || !Y.id || e.source !== $('vmar').firstElementChild?.contentWindow) return;
   let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
   if (!Y.ok) { Y.ok = true; yHaz('addEventListener', 'onError'); }
-  if (d?.event === 'onError') yDice([101, 150].includes(+d.info) ? 'El dueño de este video no permite verlo fuera de YouTube. Busca otra versión de la canción.' : [2, 100].includes(+d.info) ? 'Ese video ya no está disponible. Busca otro.' : 'YouTube no pudo reproducir este video. Prueba con otro.');
+  if (d?.event === 'onError') yDice([101, 150].includes(+d.info) ? 'Este video no se puede ver aquí: está restringido en tu país o fuera de YouTube. Prueba otra versión.' : [2, 100].includes(+d.info) ? 'Ese video ya no está disponible. Busca otro.' : 'YouTube no pudo reproducir este video. Prueba con otro.', true);
   const t = d?.info?.currentTime;
   if (!Number.isFinite(t)) return;
   Y.t = t;
