@@ -36,6 +36,10 @@ La app instalada en iPhone o iPad puede guardar sus datos aparte de los del nave
 | Corregir | Toca una línea para cambiar sus acordes o su letra, en el tono que estás viendo. |
 | Imprimir | Imprime o guarda en PDF, en una o dos columnas, con o sin diagramas. |
 
+## Guardado en Google Drive
+
+`servidor/Codigo.gs` es un Google Apps Script que vive en la cuenta del dueño y guarda la biblioteca en la carpeta "Mis Acordes" de su Drive. La app entra con usuario y clave, que se crean la primera vez. Para cambiar la dirección: `GUARDA` en `fuente/app.js`. Si olvidas la clave, ejecuta `olvideMiClave` en el editor del script. Si cambias el código, publica una versión nueva de la misma implementación para conservar la dirección.
+
 ## Teclado y pedal
 
 Espacio inicia o detiene el desplazamiento. Flechas y Av Pág/Re Pág pasan página. La tecla / abre la búsqueda.

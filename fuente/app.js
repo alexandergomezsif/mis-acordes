@@ -599,7 +599,7 @@ function syJoin() {
 }
 // ---------- Cuenta ----------
 // Dirección del script que guarda en Drive. Es pública; lo que protege los datos es la clave.
-const GUARDA = window.MIS_ACORDES?.guarda ?? '';
+const GUARDA = window.MIS_ACORDES?.guarda ?? 'https://script.google.com/macros/s/AKfycby5P4X36H4SBGuyWel0L9JJoD1zyca8lSt_s-ocy6MhrqvFleP17770b1ivxwdIKflmAw/exec';
 const hora = t => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
 let nuEst = 'va';
 function pintaNube(k, e) {
