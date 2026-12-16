@@ -43,3 +43,4 @@ test('une bibliotecas: gana lo reciente y respeta borrados', () => {
 });
 test('enlaces de YouTube', () => { a.equal(M.ytId('https://www.youtube.com/watch?list=1&v=abcdefghijk'), 'abcdefghijk'); a.equal(M.ytId('https://youtu.be/abcdefghijk?si=1'), 'abcdefghijk'); a.equal(M.ytId('https://mal.com/watch?v=abcdefghijk'), null); });
 test('ignora los caracteres invisibles de Cifra Club', () => { const r = M.parse('\u200bAm        E\n\u200buna frase de prueba\n\n\u200bCORO:\n\n\u200b  Dm\n\u200botra frase'); a.deepEqual(M.chordsOf(r.x), ['Am', 'E', 'Dm']); a.equal(M.secs(r.x)[1].n, 'CORO'); });
+test('conserva velocidad y marca de rango', () => { const b = { id: 'a', x: '[G]a', key: 'G' }; a.equal(M.limpia(b).rg, undefined); a.equal(M.limpia({ ...b, vel: 99 }).vel, 20); a.equal(M.limpia({ ...b, hi: 70 }).rg, 1); });

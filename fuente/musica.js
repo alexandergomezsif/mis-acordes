@@ -214,6 +214,8 @@ export function limpia(s) {
   const r = { id: s.id, t: txt(s.t, 200) || 'Sin título', a: txt(s.a, 200), x: s.x.slice(0, 60000), key: KEYS.includes(s.key) ? s.key : guess(s.x), bpm: int(s.bpm, 40, 220, 90), lo: int(s.lo, 36, 80, 50), hi: int(s.hi, 36, 80, 64), n: int(s.n, -11, 11, 0), capo: int(s.capo, 0, 11, 0), u: int(s.u, 0, 9e15, 0) };
   if (s.mem) r.mem = txt(s.mem, 5000);
   if (/^[\w-]{11}$/.test(s.yt)) r.yt = s.yt;
+  if (s.vel) r.vel = int(s.vel, 1, 20, 5);
+  if (s.rg || r.lo !== 50 || r.hi !== 64) r.rg = 1;
   if (/^https?:\/\//.test(s.src)) r.src = txt(s.src, 500);
   return r;
 }

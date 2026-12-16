@@ -115,11 +115,11 @@ function play() {
   $('capoGo').disabled = b === (s.capo || 0); $('orig').disabled = !n;
   opts($('vlo'), NOTAS, S.vlo); opts($('vhi'), NOTAS, S.vhi); opts($('slo'), NOTAS, s.lo); opts($('shi'), NOTAS, s.hi);
   const v = M.voice(s, S.vlo, S.vhi);
-  $('vTip').textContent = v == null ? 'La canción abarca más notas que tu voz. Revisa las notas marcadas.' : v === n ? 'Este tono queda dentro de tu voz.' : `Te queda mejor en ${nm(M.shiftKey(s.key, v))}: la nota más aguda sería ${M.midiName(s.hi + v)}.`;
-  $('vGo').disabled = v == null || v === n;
+  $('vTip').textContent = !s.rg ? 'Marca la nota más grave y la más aguda de la canción para calcular tu tono. Si no las sabes, usa Transportar.' : v == null ? 'La canción abarca más notas que tu voz. Revisa las notas marcadas.' : v === n ? 'Este tono queda dentro de tu voz.' : `Te queda mejor en ${nm(M.shiftKey(s.key, v))}: la nota más aguda sería ${M.midiName(s.hi + v)}.`;
+  $('vGo').disabled = !s.rg || v == null || v === n;
   const vis = n - (s.capo || 0), kv = M.shiftKey(s.key, vis);
   $('dia').innerHTML = [...new Set(M.chordsOf(s.x).map(c => M.chord(c, vis, s.key, 'en')))].map(c => M.dia(c, S.nota === 'es' ? M.chord(c, 0, kv, 'es') : c, forma[c] || 0)).join('');
-  $('ls').value = S.ls; $('cs').value = S.cs; $('nota').value = S.nota; $('ver').value = S.ver; $('spd').value = S.spd;
+  $('ls').value = S.ls; $('cs').value = S.cs; $('nota').value = S.nota; $('ver').value = S.ver; pintaVel(); pintaTrans();
   if (document.activeElement !== $('mem')) $('mem').value = s.mem || '';
   $('bpm').value = s.bpm; $('bpmT').textContent = s.bpm + ' pulsos por minuto';
   const lv = $('loop').value; opts($('loop'), [['', 'Toda la canción'], ...z.map((a, i) => [i, a.n])], ''); if (lv !== '' && z[lv]) $('loop').value = lv;
@@ -145,6 +145,24 @@ const E = new Motor(() => ({ bpm: song().bpm, n: song().n || 0, seq: sacaSeq() }
 
 // Desplazamiento automático para la vista normal y para En vivo.
 const rolls = {};
+// Velocidad de 1 a 20, guardada en cada canción. Se puede cambiar mientras la letra avanza.
+const enUso = () => $('live').hidden ? song() : song(lids[li]);
+const vel = () => enUso()?.vel || Math.max(1, Math.min(20, Math.round(S.spd / 4)));
+function pintaVel() { for (const i of ['vt', 'lvt']) $(i).textContent = vel(); $('spd').value = vel(); $('spdT').textContent = vel(); }
+function ponVel(v) { const s = enUso(); s.vel = Math.max(1, Math.min(20, v)); s.u = ahora(); S.spd = s.vel * 4; keep(); pintaVel(); }
+
+// Transportar: cada opción muestra el tono al que llega.
+const PASOS = [[-2, '1 tono abajo'], [-1, '½ tono abajo'], [0, 'Original'], [1, '½ tono arriba'], [2, '1 tono arriba']];
+function pintaTrans() {
+  if ($('trans').hidden) return;
+  const s = song(), n = s.n || 0, nm = k => M.keyName(M.shiftKey(s.key, k), modoK()), v = s.rg ? M.voice(s, S.vlo, S.vhi) : null, b = M.bestCapo(s);
+  $('tpasos').innerHTML = PASOS.map(([d, t]) => `<button data-tono="${d}" ${d || n ? '' : 'disabled'}>${t}<strong>${esc(nm(d ? n + d : 0))}</strong></button>`).join('');
+  $('tvoz').hidden = v == null || v === n; if (v != null) $('tvoz').textContent = 'Llevar a mi voz: ' + nm(v);
+  $('tinfo').textContent = n ? `Estás ${Math.abs(n) / 2 === .5 ? 'medio tono' : String(Math.abs(n) / 2).replace('.', ',') + (Math.abs(n) === 2 ? ' tono' : ' tonos')} ${n < 0 ? 'abajo' : 'arriba'} del original.` : 'Estás en el tono original.';
+  $('tcapo').hidden = b === (s.capo || 0); $('tcapo').textContent = b ? `Acordes fáciles: cejilla ${b}, posiciones de ${nm(n - b)}` : 'Acordes fáciles: quitar la cejilla';
+}
+const tono = d => { const s = enUso(); s.n = d ? ((s.n || 0) + d) % 12 : 0; s.u = ahora(); keep(); if ($('live').hidden) play(); else vivo(); if (sala?.host && sala.id === s.id) difunde(); };
+
 function rueda(id, btn, v) {
   cancelAnimationFrame(rolls[id]); rolls[id] = 0;
   $(btn).classList.toggle('on', v); $(btn).textContent = v ? 'Detener' : 'Desplazar';
@@ -152,7 +170,7 @@ function rueda(id, btn, v) {
     const p = $(id); let y = p.scrollTop, l = performance.now();
     const go = t => {
       if (Math.abs(p.scrollTop - y) > 4) y = p.scrollTop;
-      y += S.spd * Math.min(.1, (t - l) / 1000); l = t; p.scrollTop = y;
+      y += vel() * 4 * Math.min(.1, (t - l) / 1000); l = t; p.scrollTop = y;
       if (p.scrollTop + p.clientHeight >= p.scrollHeight - 1) return rueda(id, btn, false);
       rolls[id] = requestAnimationFrame(go);
     };
@@ -262,6 +280,7 @@ function vivo() {
   $('lt').textContent = s.t; $('lk').textContent = 'Tono ' + M.keyName(M.shiftKey(s.key, n), modoK()) + (s.capo ? ', cejilla ' + s.capo : ''); $('lmem').textContent = s.mem || ''; $('lmem').hidden = !s.mem;
   $('lp').innerHTML = M.sheet(s, { modo: S.nota }); $('lp').className = S.ver; $('lp').style.cssText = `--ls:${S.live}px;--cs:${S.live * .9}px`;
   $('ln').textContent = `${li + 1} de ${lids.length}` + (lids[li + 1] ? '. Sigue: ' + song(lids[li + 1]).t : ''); $('la').disabled = !li; $('lb').disabled = li >= lids.length - 1;
+  $('lky').textContent = M.keyName(M.shiftKey(s.key, n), modoK()); pintaVel();
 }
 function enVivo(id) {
   halt(); video(false);
@@ -405,7 +424,8 @@ const ON = {
   goLive: () => enVivo(set().ids[0]), setNew: () => { const n = prompt('Nombre del repertorio')?.trim(); if (n) { const s = { id: nid(), name: n.slice(0, 80), ids: [], u: ahora() }; S.sets.push(s); S.set = s.id; keep(); list(); } },
   setRen: () => { const n = prompt('Nuevo nombre', set().name)?.trim(); if (n) tocaSet(r => r.name = n.slice(0, 80)); },
   setDel: () => { const r = set(); if (confirm(`¿Borrar el repertorio "${r.name}"? Las canciones se conservan.`)) { S.del[r.id] = ahora(); S.sets = S.sets.filter(s => s !== r); sano(); keep(); list(); } },
-  dn: () => upd({ n: ((song().n || 0) - 1) % 12 }), up: () => upd({ n: ((song().n || 0) + 1) % 12 }), scr: () => rueda('paper', 'scr', !rolls.paper), bas: () => { if (P.playing) P.stop(); E.set('base', !E.base); }, met: () => E.set('click', !E.click), liv: () => enVivo(song().id), toolBtn: () => $('tools').classList.add('open'), toolX: () => $('tools').classList.remove('open'),
+  dn: () => tono(-1), up: () => tono(1), ld: () => tono(-1), lu: () => tono(1), vm: () => ponVel(vel() - 1), vp: () => ponVel(vel() + 1), lvm: () => ponVel(vel() - 1), lvp: () => ponVel(vel() + 1),
+  tr: () => { const v = $('trans').hidden; $('trans').hidden = !v; $('tr').classList.toggle('on', v); $('tr').setAttribute('aria-expanded', v); pintaTrans(); }, talta: () => tono(-2), tbaja: () => tono(2), tvoz: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), tcapo: () => upd({ capo: M.bestCapo(song()) }), scr: () => rueda('paper', 'scr', !rolls.paper), bas: () => { if (P.playing) P.stop(); E.set('base', !E.base); }, met: () => E.set('click', !E.click), liv: () => enVivo(song().id), toolBtn: () => $('tools').classList.add('open'), toolX: () => $('tools').classList.remove('open'),
   capoGo: () => upd({ capo: M.bestCapo(song()) }), orig: () => upd({ n: 0 }), vGo: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), mic,
   tap: () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2000) taps = []; taps = [...taps.slice(-7), t]; if (taps.length > 2) upd({ bpm: Math.max(40, Math.min(220, Math.round(60000 * (taps.length - 1) / (t - taps[0])))) }); },
   edit: () => { const s = song(); nueva(s.t, s.a, s.x); ed = s.id; $('addT').textContent = 'Editar canción'; go('agregar'); },
@@ -432,7 +452,7 @@ document.addEventListener('click', e => {
   if (d.open) { cierraMenu(); S.cur = d.open; keep(); go('tocar'); $('paper').scrollTop = 0; }
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
   for (const [k, q] of [['upp', -1], ['dwn', 1]]) if (d[k]) tocaSet(r => { const i = +d[k]; [r.ids[i], r.ids[i + q]] = [r.ids[i + q], r.ids[i]]; });
-  if (d.p) pane(d.p); if (d.tn) ref(+d.tn); if (d.dia) { forma[d.dia] = (forma[d.dia] || 0) + 1; play(); }
+  if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.tn) ref(+d.tn); if (d.dia) { forma[d.dia] = (forma[d.dia] || 0) + 1; play(); }
   if (d.j) { const x = $('sheet').querySelector(`[data-i="${d.j}"]`), p = $('paper'); p.scrollTop += x.getBoundingClientRect().top - p.getBoundingClientRect().top - 12; }
 });
 $('sh').addEventListener('click', e => { const x = e.target.closest('.sec'); if (x && sala?.host) { sala.i = +x.dataset.i; difunde(true); } });
@@ -449,13 +469,13 @@ $('menu').addEventListener('click', e => { const g = e.target.closest('.goo a.gs
 $('ax').addEventListener('paste', e => { const c = e.clipboardData; if (c && (pegaHtml(c.getData('text/plain')) || (!$('ax').value.trim() && pegaHtml(c.getData('text/html'))))) e.preventDefault(); });
 $('ax').oninput = () => { manual = false; prev(); }; $('akey').onchange = () => { manual = true; prev(); };
 $('files').onchange = async e => { const f = [...e.target.files]; if (!f.length) return; let n = 0; for (const x of f) { const r = M.parse(await x.text()); if (r.x) { S.cur = crea(r, r.meta.t || x.name.replace(/\.\w+$/, ''), '', KOK(r.meta.key) ? r.meta.key : M.guess(r.x)).id; n++; } } e.target.value = ''; keep(); aviso(`${n} ${n === 1 ? 'canción agregada' : 'canciones agregadas'}.`); go('canciones'); };
-const num = (i, k) => $(i).onchange = e => upd({ [k]: +e.target.value }); num('capo', 'capo'); num('slo', 'lo'); num('shi', 'hi');
+const num = (i, k) => $(i).onchange = e => upd({ [k]: +e.target.value }); num('capo', 'capo'); for (const [i, k] of [['slo', 'lo'], ['shi', 'hi']]) $(i).onchange = e => upd({ [k]: +e.target.value, rg: 1 });
 $('bpm').oninput = e => { song().bpm = +e.target.value; $('bpmT').textContent = e.target.value + ' pulsos por minuto'; }; $('bpm').onchange = e => upd({ bpm: +e.target.value });
 $('mem').oninput = e => { const s = song(); s.mem = e.target.value; s.u = ahora(); keep(); };
 for (const i of ['vlo', 'vhi']) $(i).onchange = e => { S[i] = +e.target.value; keep(); play(); };
 for (const i of ['ls', 'cs']) $(i).oninput = e => { S[i] = +e.target.value; $('paper').style.setProperty('--' + i, S[i] + 'px'); keep(); };
 for (const i of ['nota', 'ver']) $(i).onchange = e => { S[i] = e.target.value; keep(); play(); };
-$('spd').oninput = e => { S.spd = +e.target.value; keep(); }; $('loop').onchange = () => { seq = null; E.beat = 0; };
+$('spd').oninput = e => ponVel(+e.target.value); $('loop').onchange = () => { seq = null; E.beat = 0; };
 $('file').onchange = async e => { const f = e.target.files[0], id = song().id; if (!f) return; try { await D.guardar('audio', id, { name: f.name, blob: f }); audioDe(id, true); } catch { $('fname').textContent = 'No hay espacio para guardar ese archivo.'; } };
 $('ppos').oninput = () => arr = true; $('ppos').onchange = e => { arr = false; if (P.dur) P.seek(e.target.value / 1000 * P.dur); }; $('rate').oninput = $('sem').oninput = audU;
 $('yt').onchange = e => { const v = e.target.value.trim(), id = M.ytId(v); $('ytM').textContent = v && !id ? 'Ese enlace no es de un video de YouTube.' : ''; if (!v || id) { const s = song(); if (id) s.yt = id; else delete s.yt; $('yt').blur(); upd({}); video(false); } };
