@@ -320,7 +320,7 @@ export function une(a, b) {
   return r;
 }
 // Encuentra el video en un trozo de HTML: primero el reproductor, luego los datos o la miniatura.
-export const ytEn = h => { for (const r of [/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})(?![\w-])/, /"(?:youtube_?id|videoId|yt_?id)"\s*:\s*"([\w-]{11})"/i, /(?:ytimg\.com|img\.youtube\.com)\/vi(?:_webp)?\/([\w-]{11})\//, /(?:youtu\.be\/|youtube\.com\/watch\?v=)([\w-]{11})(?![\w-])/]) { const m = r.exec(String(h)); if (m) return m[1]; } return null; };
+export const ytEn = h => { for (const r of [/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})(?![\w-])/, /"(?:youtube_?id|videoId|yt_?id)\\?"\s*:\s*\\?"([\w-]{11})\\?"/i, /(?:ytimg\.com|img\.youtube\.com)\/vi(?:_webp)?\/([\w-]{11})\//, /(?:youtu\.be\/|youtube\.com\/watch\?v=)([\w-]{11})(?![\w-])/]) { const m = r.exec(String(h)); if (m) return m[1]; } return null; };
 export const ytId = u => { const m = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/.exec(String(u).trim()); return m ? m[1] : null; };
 
 // ---------- Búsqueda en la biblioteca ----------
