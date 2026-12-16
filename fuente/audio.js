@@ -42,8 +42,8 @@ export class Motor {
   set(k, v) {
     this[k] = v;
     const want = this.base || this.click;
-    if (k === 'base' && v) this.beat = 0;
     if (want && !this.on) { ctx(); this.on = true; this.beat = 0; this.next = ac.currentTime + .1; this.t = setInterval(() => this.tick(), 25); }
+    if (k === 'base' && v) { const { cp, cuenta } = this.get(); this.beat = cuenta ? -cp : 0; }
     if (!want && this.on) { this.on = false; clearInterval(this.t); }
     if (k === 'base' && !v) toca([], null, 0);
     this.onState();
@@ -51,15 +51,17 @@ export class Motor {
   tick() {
     if (this.next < ac.currentTime - .3) this.next = ac.currentTime + .05;
     while (this.next < ac.currentTime + .12) {
-      const { bpm, n, seq, voz } = this.get(), b = this.beat++, t = this.next;
+      const { bpm, n, seq, voz, cp = 4, pa = cp } = this.get(), b = this.beat++, t = this.next;
       let el = null;
-      if (this.click) tone(b % 4 ? 900 : 1400, t, .05, .2, 'square');
-      if (this.base && b % 4 === 0 && seq.length) {
-        el = seq[(b / 4) % seq.length];
+      // Los pulsos negativos son la cuenta de entrada.
+      const pos = ((b % cp) + cp) % cp;
+      if (this.click || b < 0) tone(!pos ? 1400 : cp === 6 && pos === 3 ? 1100 : 900, t, .05, .2, 'square');
+      if (this.base && b >= 0 && b % pa === 0 && seq.length) {
+        el = seq[(b / pa) % seq.length];
         const c = notes(el.dataset.c, n), l = voz?.(el.dataset.c);
         if (l?.length || c) toca(l?.length ? l : [c.bass, ...c.notes], t, .022, .85);
       }
-      setTimeout(() => this.on && this.onBeat(b % 4, el), Math.max(0, (t - ac.currentTime) * 1000));
+      setTimeout(() => this.on && this.onBeat(pos, el), Math.max(0, (t - ac.currentTime) * 1000));
       this.next += 60 / bpm;
     }
   }

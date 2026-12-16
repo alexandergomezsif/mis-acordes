@@ -64,3 +64,10 @@ test('saca el video del código de una página', () => {
 });
 test('ignora los caracteres invisibles de Cifra Club', () => { const r = M.parse('\u200bAm        E\n\u200buna frase de prueba\n\n\u200bCORO:\n\n\u200b  Dm\n\u200botra frase'); a.deepEqual(M.chordsOf(r.x), ['Am', 'E', 'Dm']); a.equal(M.secs(r.x)[1].n, 'CORO'); });
 test('conserva velocidad y marca de rango', () => { const b = { id: 'a', x: '[G]a', key: 'G' }; a.equal(M.limpia(b).rg, undefined); a.equal(M.limpia({ ...b, vel: 99 }).vel, 20); a.equal(M.limpia({ ...b, hi: 70 }).rg, 1); });
+
+test('busca por título, autor y letra, sin tildes, en desorden y con un error', () => {
+  const L = [{ id: '1', t: 'Canción del río', a: 'José Pérez', x: '#Verso\n[G]Una barca [D]sola en la orilla' }, { id: '2', t: 'Orilla', a: 'Ana Ríos', x: '[C]otra cosa' }, { id: '3', t: 'Barcarola', a: '', x: '[C]nada' }], ids = q => M.busca(L, q).map(x => x.s.id);
+  a.deepEqual(ids('perez cancion'), ['1']); a.equal(ids('orilla')[0], '2'); a.ok(ids('orilla').includes('1')); a.equal(M.busca(L, 'barca sola')[0].l, 'Una barca sola en la orilla');
+  a.deepEqual(ids('cansion'), ['1']); a.deepEqual(ids('peerz'), ['1']); a.deepEqual(ids('zzzz'), []); a.equal(ids('').length, 3);
+});
+test('conserva compás y pulsos por acorde', () => { const b = { id: 'a', x: '[G]a', key: 'G' }; a.equal(M.limpia({ ...b, cp: 3, pa: 6 }).cp, 3); a.equal(M.limpia({ ...b, pa: 6 }).pa, 6); a.equal(M.limpia({ ...b, cp: 5 }).cp, undefined); });

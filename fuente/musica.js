@@ -72,11 +72,11 @@ function line(l, f) {
   let pos = 0;
   const fl = [];
   w.forEach(a => { a.forEach(g => { g.p = pos; pos += g.t.length; if (g.c) fl.push(g); }); pos++; });
-  fl.forEach((g, i) => { g.k = f(g.c); g.f = (fl[i + 1] ? fl[i + 1].p : pos) - g.p > g.k.length + 1; });
+  fl.forEach((g, i) => { g.k = f(g.c); g.f = (fl[i + 1] ? fl[i + 1].p : pos + 2) - g.p > g.k.length + 1; });
   const solo = has && w.every(a => a.every(g => !g.t));
   return `<div class="ln${solo ? ' solo' : ''}">` + w.map(a => {
     const h = a.some(g => g.c);
-    return '<span class="w">' + a.map(g => `<span class="s">${h ? g.c ? `<b${g.f && !solo ? ' class="f"' : ''} data-c="${esc(g.c)}"><u>${esc(g.k)}</u></b>` : '<b>&nbsp;</b>' : ''}<i>${esc(g.t) || '&nbsp;'}</i></span>`).join('') + '</span>';
+    return '<span class="w">' + a.map(g => `<span class="s">${h ? g.c ? `<b${g.f && !solo ? ' class="f"' : ''} data-c="${esc(g.c)}"><u>${esc(g.k)}</u></b>` : '<b class="f">&nbsp;</b>' : ''}<i>${esc(g.t) || '&nbsp;'}</i></span>`).join('') + '</span>';
   }).join(' ') + '</div>';
 }
 // Semitonos entre lo guardado y las posiciones que se tocan: la cejilla sube el sonido y la afinación grave lo baja.
@@ -284,6 +284,8 @@ export function limpia(s) {
   if (s.mem) r.mem = txt(s.mem, 5000);
   if (/^[\w-]{11}$/.test(s.yt)) r.yt = s.yt;
   if (s.af) r.af = int(s.af, 0, 4, 0);
+  if ([2, 3, 6].includes(s.cp)) r.cp = s.cp;
+  if (s.pa) r.pa = int(s.pa, 1, 12, 4);
   if (s.vel) r.vel = int(s.vel, 1, 20, 5);
   if (s.rg || r.lo !== 50 || r.hi !== 64) r.rg = 1;
   if (/^https?:\/\//.test(s.src)) r.src = txt(s.src, 500);
@@ -310,6 +312,35 @@ export function une(a, b) {
 // Encuentra el video en un trozo de HTML: primero el reproductor, luego los datos o la miniatura.
 export const ytEn = h => { for (const r of [/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})(?![\w-])/, /"(?:youtube_?id|videoId|yt_?id)"\s*:\s*"([\w-]{11})"/i, /(?:ytimg\.com|img\.youtube\.com)\/vi(?:_webp)?\/([\w-]{11})\//, /(?:youtu\.be\/|youtube\.com\/watch\?v=)([\w-]{11})(?![\w-])/]) { const m = r.exec(String(h)); if (m) return m[1]; } return null; };
 export const ytId = u => { const m = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/.exec(String(u).trim()); return m ? m[1] : null; };
+
+// ---------- Búsqueda en la biblioteca ----------
+export const llano = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9#]+/g, ' ').trim();
+// Verdadero si las palabras difieren en una sola letra (cambiada, sobrante, faltante o dos invertidas).
+export function casi(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const x = a.slice(i), y = b.slice(i);
+  return x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+const letras = new WeakMap();
+function letraDe(s) {
+  let e = letras.get(s);
+  if (e?.x !== s.x) { e = { x: s.x, l: s.x.split('\n').filter(l => l[0] !== '#' && !TAB.test(l)).map(l => l.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean).map(l => [l, llano(l)]) }; letras.set(s, e); }
+  return e.l;
+}
+// Busca por título, autor o letra, en cualquier orden, sin tildes y con un error de tecleo. Primero lo más parecido.
+export function busca(l, q) {
+  const k = llano(q), w = k.split(' ').filter(Boolean);
+  if (!w.length) return l.map(s => ({ s, p: 0 }));
+  const una = (p, T) => T.some(t => t === p) ? 4 : T.some(t => t.startsWith(p)) ? 3 : p.length > 2 && T.some(t => t.includes(p)) ? 2 : p.length > 3 && T.some(t => casi(p, t) || casi(p, t.slice(0, p.length))) ? 1 : 0;
+  return l.map(s => {
+    const t = llano(s.t), a = llano(s.a), T = t.split(' '), A = a.split(' ');
+    const n = w.map(p => Math.max(una(p, T) * 1.2, una(p, A)));
+    if (n.every(Boolean)) return { s, p: 100 + n.reduce((x, y) => x + y, 0) / w.length + (t === k ? 20 : t.startsWith(k) ? 10 : a.startsWith(k) ? 6 : 0) };
+    const v = k.length > 3 && letraDe(s).find(x => x[1].includes(k)) || w.length > 1 && letraDe(s).find(x => w.every(p => x[1].includes(p)));
+    return v ? { s, p: 10, l: v[0] } : null;
+  }).filter(Boolean).sort((x, y) => y.p - x.p || x.s.t.localeCompare(y.s.t, 'es'));
+}
 
 // ---------- Resultados de búsqueda ----------
 export const SITIOS = [['LaCuerda', 'lacuerda.net'], ['Cifra Club', 'cifraclub.com'], ['Cifra Club Brasil', 'cifraclub.com.br'], ['AcordesWeb', 'acordesweb.com'], ['E-Chords', 'e-chords.com'], ['Ultimate Guitar', 'ultimate-guitar.com'], ['Songsterr', 'songsterr.com'], ['Chordify', 'chordify.net']];
