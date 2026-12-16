@@ -291,11 +291,19 @@ export function limpia(s) {
   if (/^https?:\/\//.test(s.src)) r.src = txt(s.src, 500);
   return r;
 }
+const AJ = ['fondo', 'tinte', 'nota', 'vlo', 'vhi', 'dig'];
+const limpiaPerfil = p => ({ nombre: txt(p.nombre, 60), toca: txt(p.toca, 60), sobre: txt(p.sobre, 200), foto: /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{20,60000}$/.test(p.foto) ? p.foto : '', u: int(p.u, 0, 9e15, 0) });
+// Ajustes que siguen a la persona en todos sus equipos. Los que dependen de la pantalla (tamaños, columnas) no viajan.
+export function ajustes(s, u) {
+  const dig = {}; for (const [k, v] of Object.entries(s.dig || {}).sort((x, y) => x[0] < y[0] ? -1 : 1).slice(0, 500)) if (k.length < 60 && k !== '__proto__' && typeof v === 'string' && v.length < 60) dig[k] = v;
+  return { fondo: ['negro', 'grafito', 'claro'].includes(s.fondo) ? s.fondo : 'negro', tinte: ['bronce', 'acero', 'azul', 'verde'].includes(s.tinte) ? s.tinte : 'bronce', nota: s.nota === 'es' ? 'es' : 'en', vlo: int(s.vlo, 36, 80, 45), vhi: int(s.vhi, 36, 80, 64), dig, u: int(u ?? s.u, 0, 9e15, 0) };
+}
+export const mismos = (a, b) => JSON.stringify(AJ.map(k => a[k])) === JSON.stringify(AJ.map(k => b[k]));
 export function limpiaBib(b) {
   if (!b || !Array.isArray(b.songs) || !Array.isArray(b.sets)) return null;
   const del = {};
   for (const [k, v] of Object.entries(b.del || {})) if (ID.test(k) && k !== '__proto__') del[k] = int(v, 0, 9e15, 0);
-  return { songs: b.songs.map(limpia).filter(Boolean), del, sets: b.sets.filter(s => s && ID.test(s.id) && Array.isArray(s.ids)).map(s => ({ id: s.id, name: txt(s.name, 80) || 'Repertorio', ids: s.ids.filter(i => ID.test(i)), u: int(s.u, 0, 9e15, 0) })) };
+  return { songs: b.songs.map(limpia).filter(Boolean), del, sets: b.sets.filter(s => s && ID.test(s.id) && Array.isArray(s.ids)).map(s => ({ id: s.id, name: txt(s.name, 80) || 'Repertorio', ids: s.ids.filter(i => ID.test(i)), u: int(s.u, 0, 9e15, 0) })), ...(b.perfil && typeof b.perfil === 'object' ? { perfil: limpiaPerfil(b.perfil) } : {}), ...(b.aj && typeof b.aj === 'object' ? { aj: ajustes(b.aj) } : {}) };
 }
 // Une dos bibliotecas: gana el cambio más reciente y se respetan los borrados.
 export function une(a, b) {
@@ -307,7 +315,9 @@ export function une(a, b) {
     return [...m.values()].filter(s => !(del[s.id] >= (s.u || 0)));
   };
   const songs = j('songs'), v = new Set(songs.map(s => s.id));
-  return { songs, del, sets: j('sets').map(s => ({ ...s, ids: s.ids.filter(i => v.has(i)) })) };
+  const r = { songs, del, sets: j('sets').map(s => ({ ...s, ids: s.ids.filter(i => v.has(i)) })) };
+  for (const k of ['perfil', 'aj']) if (a[k] || b[k]) r[k] = !a[k] || (b[k] && b[k].u > a[k].u) ? b[k] : a[k];
+  return r;
 }
 // Encuentra el video en un trozo de HTML: primero el reproductor, luego los datos o la miniatura.
 export const ytEn = h => { for (const r of [/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})(?![\w-])/, /"(?:youtube_?id|videoId|yt_?id)"\s*:\s*"([\w-]{11})"/i, /(?:ytimg\.com|img\.youtube\.com)\/vi(?:_webp)?\/([\w-]{11})\//, /(?:youtu\.be\/|youtube\.com\/watch\?v=)([\w-]{11})(?![\w-])/]) { const m = r.exec(String(h)); if (m) return m[1]; } return null; };

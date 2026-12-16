@@ -62,20 +62,46 @@ function carpeta(P) {
 const version = P => +(P.getProperty('v') || 0);
 
 function lee(d, P) {
-  const f = primero(carpeta(P).getFilesByName(ARCHIVO)), v = version(P);
-  if (f && v && d.v === v) return { ok: 1, igual: 1, v: v };
-  let b = null; if (f) try { b = JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (x) { }
-  return { ok: 1, v: v, b: b };
+  const v = version(P), enScript = P.getProperty('donde') === 'script', r = { ok: 1, v: v, d: enScript ? 'script' : 'drive' };
+  if (v && d.v === v) { r.igual = 1; return r; }
+  let t = null;
+  if (enScript) t = sacaDelScript(P); else { const f = primero(carpeta(P).getFilesByName(ARCHIVO)); if (f) t = f.getBlob().getDataAsString('UTF-8'); }
+  r.b = null; if (t) try { r.b = JSON.parse(t); } catch (x) { }
+  return r;
 }
 
 function guarda(d, P) {
   const v = version(P);
   if (d.v !== v) return { e: 'cambio' }; // otro equipo guardó primero: la app une los dos y reintenta
-  if (!d.b || !Array.isArray(d.b.songs) || !Array.isArray(d.b.sets)) return { e: 'error' };
-  const c = carpeta(P), f = primero(c.getFilesByName(ARCHIVO)), t = JSON.stringify(d.b);
-  if (f) { copia(c, f, P); f.setContent(t); } else c.createFile(ARCHIVO, t, 'application/json');
-  P.setProperty('v', String(v + 1));
-  return { ok: 1, v: v + 1 };
+  if (!d.b || !Array.isArray(d.b.songs) || !Array.isArray(d.b.sets)) return { e: 'error', m: 'los datos llegaron incompletos' };
+  const t = JSON.stringify(d.b); let donde = 'drive', por = P.getProperty('driveMotivo') || '';
+  // Si Drive falló hace poco (casi siempre por falta de espacio), se espera media hora para volver a intentarlo.
+  if (Date.now() - (+P.getProperty('driveFallo') || 0) < 1800000) donde = 'script';
+  else try {
+    const c = carpeta(P), f = primero(c.getFilesByName(ARCHIVO));
+    if (f) { copia(c, f, P); f.setContent(t); } else c.createFile(ARCHIVO, t, 'application/json');
+    P.deleteProperty('driveFallo'); P.deleteProperty('driveMotivo');
+  } catch (x) { console.error(x); por = String(x.message || x).slice(0, 300); donde = 'script'; P.setProperty('driveFallo', String(Date.now())); P.setProperty('driveMotivo', por); }
+  if (donde === 'script' && !meteEnScript(P, t)) return { e: 'lleno', m: 'Drive no aceptó el archivo (' + por + ') y la biblioteca no cabe en el servicio' };
+  P.setProperty('donde', donde); P.setProperty('v', String(v + 1)); if (donde === 'drive') limpiaScript(P, '');
+  return { ok: 1, v: v + 1, d: donde, m: donde === 'script' ? por : '' };
+}
+
+// ---------- Reserva: la biblioteca comprimida dentro del propio script, que no usa el espacio de Drive ----------
+const TROZO = 8000, TOPE = 230000; // Google permite 9 KB por dato y 500 KB en total; se guardan dos versiones mientras se cambia
+function limpiaScript(P, menos) { P.getKeys().forEach(k => { if (/^b\d+_\d+$/.test(k) && (!menos || k.indexOf('b' + menos + '_') !== 0)) P.deleteProperty(k); }); if (!menos) P.deleteProperty('trozos'); }
+function meteEnScript(P, t) {
+  const z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(t, 'application/json')).getBytes());
+  if (z.length > TOPE) return false;
+  const a = P.getProperty('trozos'), g = a ? +a.split(':')[0] + 1 : 1, o = {}; let n = 0;
+  for (let i = 0; i < z.length; i += TROZO) o['b' + g + '_' + n++] = z.slice(i, i + TROZO);
+  try { P.setProperties(o, false); } catch (x) { console.error(x); limpiaScript(P, a ? a.split(':')[0] : '0'); return false; }
+  P.setProperty('trozos', g + ':' + n); limpiaScript(P, String(g)); return true;
+}
+function sacaDelScript(P) {
+  const a = (P.getProperty('trozos') || '').split(':'); if (a.length < 2) return null;
+  let z = ''; for (let i = 0; i < +a[1]; i++) z += P.getProperty('b' + a[0] + '_' + i) || '';
+  return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(z), 'application/x-gzip')).getDataAsString('UTF-8');
 }
 
 // Antes del primer cambio de cada día guarda una copia de cómo estaba.

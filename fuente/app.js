@@ -8,7 +8,8 @@ import { Nube } from './nube.js';
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
 const MUESTRA = { id: 'muestra', t: 'Carretera de abril', a: 'Canción de muestra', key: 'G', bpm: 92, lo: 50, hi: 66, u: 1, x: '#Intro\n[G] [D] [Em] [C]\n#Verso\n[G]Salgo temprano con [D]niebla en el cristal\n[Em]llevo tu nombre en la [C]maleta de metal\n[G]Cruza la tarde un [D]río sin volver\n[Em]y yo lo sigo hasta [C]verlo ama[D]necer\n#Coro\n[C]Carretera de a[D]bril, llévame [G]lejos\n[C]que la lluvia me en[D]señe a can[G]tar [G7]\n[C]Si me pierdo en la [D]curva del [Em]tiempo\n[Am]tu voz me sabrá encon[D]trar' };
-let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', dis: 2, ord: 'rec', ult: {}, rec: [], riel: false, cuenta: true, fondo: 'negro', tinte: 'bronce', vid: { w: 0, op: 15 }, col: { m: 'auto', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
+let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', dis: 2, ord: 'rec', ult: {}, rec: [], riel: false, cuenta: true, fondo: 'negro', tinte: 'bronce', vid: { w: 0, op: 15 }, col: { m: 'auto', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0, perfil: { nombre: '', toca: '', sobre: '', foto: '', u: 0 } };
+S.aj = M.ajustes(S, 0);
 
 let avT;
 // Con una acción, el aviso se queda hasta que la persona decida.
@@ -18,18 +19,37 @@ function aviso(t, accion, f) {
   avT = setTimeout(() => a.hidden = true, accion ? 20000 : 4500);
 }
 let N = null;
-let fila = Promise.resolve(), mal = false, leido = false;
+let fila = Promise.resolve(), mal = false, leido = false, sello;
 // Lo guardado se lee antes de escribir: si la primera lectura falló, aquí se une y no se pierde nada.
 async function carga() {
   const o = await D.leer('kv', 'estado'); leido = true;
   if (!o) return;
+  sello = o.sello;
   const b = M.limpiaBib(o), yo = document.documentElement.dataset.listo ? M.limpiaBib(S) : null;
   S = { ...S, ...o, ...(b && yo ? M.une(b, yo) : b || {}) }; if (S.col.m === 'full') S.col.m = 'normal';
   if (!o.dis) { if (S.col.m === 'no') S.col = { ...S.col, m: 'auto' }; S.dis = 2; } // el diseño nuevo usa dos columnas por defecto
 }
+// Otra pestaña de la app también guarda: el sello dice si lo último lo escribió ella, y entonces se unen las dos.
+const canal = window.BroadcastChannel ? new BroadcastChannel('mis-acordes') : null;
+function adopta(b) {
+  const t = M.une(bib(), b); if (t.aj && t.aj !== S.aj) for (const k in t.aj) if (k !== 'u') S[k] = structuredClone(t.aj[k]);
+  Object.assign(S, t); sano();
+}
+function escribe() {
+  return D.mezcla('kv', 'estado', v => {
+    if (v && v.sello !== sello) { const b = M.limpiaBib(v); if (b) adopta(b); }
+    sello = S.sello = nid(); return structuredClone(S);
+  }).then(() => canal?.postMessage(sello));
+}
+canal && (canal.onmessage = async e => {
+  if (e.data === 'vacio') return location.reload();
+  if (!leido || e.data === sello || corr || document.querySelector('dialog[open]')) return; // lo pendiente se une al guardar
+  try { const o = await D.leer('kv', 'estado'), b = o && o.sello !== sello && M.limpiaBib(o); if (b) redibuja(() => { adopta(b); }); } catch { }
+});
 function keep() {
+  if (!M.mismos(M.ajustes(S, 0), S.aj)) S.aj = M.ajustes(S, ahora());
   N?.toca();
-  fila = fila.then(async () => { if (!leido) { await carga(); sano(); } await D.guardar('kv', 'estado', structuredClone(S)); }).then(() => { mal = false; }, () => { if (!mal) aviso('No se pudo guardar en este equipo. Haz un respaldo antes de cerrar.'); mal = true; });
+  fila = fila.then(async () => { if (!leido) { await carga(); sano(); } await escribe(); }).then(() => { mal = false; }, () => { if (!mal) aviso('No se pudo guardar en este equipo. Haz un respaldo antes de cerrar.'); mal = true; });
 }
 const song = (id = S.cur) => S.songs.find(s => s.id === id) || S.songs[0];
 const set = () => S.sets.find(s => s.id === S.set) || S.sets[0];
@@ -536,6 +556,7 @@ function difunde(solo) {
 const estado = () => { const { id, t, a, x, key, n, bpm } = song(sala.id); return { k: 'cancion', s: { id, t, a, x, key, n, bpm }, i: sala.i }; };
 function pintaSala(mueveA = true) {
   $('puerta').hidden = !!sala; $('sala').hidden = !sala;
+  $('bju').classList.toggle('on', !!sala); $('bju').lastElementChild.textContent = sala ? 'En grupo' : 'Tocar juntos';
   if (!sala) return;
   const s = sala.song;
   $('mando').hidden = !sala.host; $('sv').value = S.sver; $('sst').textContent = sala.msg || '';
@@ -580,11 +601,11 @@ function paso(d) {
 
 // ---------- Equipos ----------
 const cuantas = n => `${n} ${n === 1 ? 'canción' : 'canciones'}`;
-const bib = () => ({ songs: S.songs, sets: S.sets, del: S.del });
+const bib = () => ({ songs: S.songs, sets: S.sets, del: S.del, perfil: S.perfil, aj: S.aj });
 function recibe(d) {
   const b = M.limpiaBib(d);
   if (!b) return false;
-  const antes = S.songs.length; Object.assign(S, M.une(bib(), b)); sano(); keep(); if (!$('v-equipos').hidden) equipos();
+  const antes = S.songs.length; adopta(b); viste(); keep(); if (!$('v-equipos').hidden) equipos();
   return `Listo. Tienes ${cuantas(S.songs.length)}` + (S.songs.length > antes ? `, ${S.songs.length - antes} ${S.songs.length - antes === 1 ? 'nueva' : 'nuevas'}.` : '.');
 }
 let sy = null;
@@ -611,17 +632,21 @@ const hora = t => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', min
 let nuEst = 'va';
 function pintaNube(k, e) {
   if (k) nuEst = k;
-  const si = N.dentro, c = N.c, a = !si || nuEst === 'vence', T = { va: 'Guardando en tu Drive.', ok: 'Todo guardado en tu Drive' + (c.cuando ? ` (${hora(c.cuando)})` : '') + '.', sin: 'Sin internet. Se guardará en tu Drive cuando vuelva la conexión.', vence: 'Hay que entrar de nuevo. Tus cambios siguen guardados en este equipo.', mal: `No pude guardar en tu Drive: ${e || 'sin respuesta'}. Vuelvo a intentar en dos minutos.` };
-  $('nuC').hidden = $('nuB').hidden = !N.hay;
-  $('nuT').textContent = si ? `Entraste como ${c.u}. ${T[nuEst]}` : 'Entra una vez en cada navegador y tus canciones aparecen solas. Se guardan en la carpeta Mis Acordes de tu Google Drive.';
+  const si = N.dentro, c = N.c, a = !si || nuEst === 'vence', T = { va: 'Guardando.', ok: 'Todo guardado' + (c.cuando ? ` (${hora(c.cuando)})` : '') + (c.d === 'script' ? '. Drive no aceptó el archivo, así que quedaron en la reserva de tu cuenta. Cuando haya espacio pasan solas a la carpeta Mis Acordes.' : ', en la carpeta Mis Acordes de tu Drive.'), sin: 'Sin internet. Se guardará cuando vuelva la conexión.', vence: 'Hay que entrar de nuevo. Tus cambios siguen en este navegador.', mal: `No se pudo guardar: ${e || 'sin respuesta'}. Vuelvo a intentar en dos minutos.` };
+  $('nuL').hidden = $('nuE').parentNode.hidden = $('nuB').hidden = !N.hay; $('nuD').hidden = !si;
+  $('nuP').className = 'pto ' + (a || nuEst === 'mal' ? 'mal' : nuEst === 'ok' ? 'ok' : 'va');
+  $('nuT').textContent = si ? `Entraste como ${c.u}. ${T[nuEst]}` : 'No has entrado. Las canciones que agregues aquí no se verán en tus otros equipos.';
   $('nuE').hidden = !a; $('nuS').hidden = a; $('nuX').hidden = $('nuZ').hidden = $('nuA').hidden = !si; $('nuZ').disabled = $('nuA').disabled = a;
-  $('nuB').classList.toggle('pide', a); $('nuB').lastElementChild.textContent = !si ? 'Entrar' : { va: 'Guardando', ok: 'Guardado en Drive', sin: 'Sin internet', vence: 'Volver a entrar', mal: 'Sin guardar en Drive' }[nuEst];
+  $('nuB').classList.toggle('pide', a); $('nuB').lastElementChild.textContent = !si ? 'Entrar' : { va: 'Guardando', ok: c.d === 'script' ? 'Guardado en tu cuenta' : 'Guardado en Drive', sin: 'Sin internet', vence: 'Volver a entrar', mal: 'Sin guardar en tu cuenta' }[nuEst];
 }
 function aplica(b) {
-  const firma = () => JSON.stringify(song()), a = firma(), n = S.songs.length; Object.assign(S, b); sano(); keep();
+  const n = S.songs.length; redibuja(() => { adopta(b); keep(); });
+  if (S.songs.length > n) aviso(`${S.songs.length - n === 1 ? 'Llegó 1 canción' : `Llegaron ${S.songs.length - n} canciones`} de tu cuenta.`);
+}
+function redibuja(f) {
+  const firma = () => JSON.stringify([song(), S.dig, S.nota]), a = firma(); f(); viste(); cara();
   if (!$('v-canciones').hidden) list(); if (!$('v-equipos').hidden) equipos();
   if (!$('v-tocar').hidden && $('live').hidden && a !== firma()) play();
-  if (S.songs.length > n) aviso(`${S.songs.length - n === 1 ? 'Llegó 1 canción' : `Llegaron ${S.songs.length - n} canciones`} de tu Drive.`);
 }
 N = new Nube({ url: GUARDA, bib, aplica, limpia: M.limpiaBib, une: M.une, ocupado: () => !leido || corr || !!document.querySelector('dialog[open]'), estado: pintaNube });
 let crear = false;
@@ -649,7 +674,7 @@ $('enF').onsubmit = async e => {
 async function saleBorra() {
   if (!confirm('Se quitarán las canciones y audios de este navegador. Las canciones seguirán en tu Google Drive. ¿Continuar?')) return;
   if (!await N.sincroniza()) return aviso('No pude confirmar que todo esté en tu Drive, así que no borré nada.');
-  await N.sale(); await fila; await D.vaciar(); location.reload();
+  await N.sale(); await fila; await D.vaciar(); canal?.postMessage('vacio'); location.reload();
 }
 async function saleTodos() {
   if (!confirm('Se cerrará la entrada en todos tus equipos, incluido este. Las canciones no se borran. ¿Continuar?')) return;
@@ -658,7 +683,10 @@ async function saleTodos() {
 function equipos() {
   pintaNube();
   const d = S.bk ? Math.floor((ahora() - S.bk) / 864e5) : -1;
-  $('bkT').textContent = `Tienes ${cuantas(S.songs.length)} en este equipo. ` + (d < 0 ? 'Aún no has guardado un respaldo.' : d ? `Último respaldo: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Último respaldo: hoy.');
+  $('eqT').textContent = `${cuantas(S.songs.length)} y ${S.sets.length} ${S.sets.length === 1 ? 'repertorio' : 'repertorios'}. Cada navegador tiene su propia lista hasta que entras a tu cuenta.`; $('eqP').className = 'pto ok'; cara();
+  $('dir').textContent = location.href.split('#')[0].replace(/^https?:\/\//, ''); $('dirU').textContent = N.c.u ? ' ' + N.c.u : '';
+  if (!$('dirQ').firstChild) { const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0]); q.make(); $('dirQ').innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); }
+  $('bkT').textContent = (d < 0 ? 'Aún no has guardado una copia.' : d ? `Última copia: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Última copia: hoy.');
   $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = cx(); $('bu').value = S.bus; $('bc').value = S.clave;
   const app = location.href.split('#')[0];
   // Se lee textContent por bloques: algunas páginas solo dibujan lo que está en pantalla e innerText daría la canción cortada.
@@ -666,6 +694,24 @@ function equipos() {
   const lista = !!navigator.serviceWorker?.controller;
   $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !navigator.serviceWorker ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
 }
+// ---------- Perfil ----------
+const SILUETA = document.querySelector('nav .ava').innerHTML;
+const pintaFoto = (e, f) => { e.classList.toggle('con', !!f); if (f) { const i = new Image(); i.src = f; i.alt = ''; e.replaceChildren(i); } else e.innerHTML = SILUETA; };
+function cara() {
+  const p = S.perfil; pintaFoto(document.querySelector('nav .ava'), p.foto); pintaFoto($('pfF'), p.foto);
+  $('pfN').textContent = p.nombre || N.c.u || 'Tu perfil'; $('pfS').textContent = [p.toca, cuantas(S.songs.length)].filter(Boolean).join(', '); $('pfB').textContent = p.sobre; $('pfB').hidden = !p.sobre;
+}
+let foto = '';
+function abrePerfil() { const p = S.perfil; foto = p.foto; pintaFoto($('peA'), foto); $('peQ').hidden = !foto; $('peN').value = p.nombre; $('peC').value = p.toca; $('peB').value = p.sobre; $('peM').textContent = 'Se guarda junto con tus canciones.'; $('per').showModal(); }
+// La foto se recorta al centro y se reduce: ocupa unos 15 KB y cabe con las canciones.
+async function reduce(f) {
+  const u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }), i = new Image(); i.src = u; await i.decode();
+  const l = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 240;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 240); x.drawImage(i, (i.naturalWidth - l) / 2, (i.naturalHeight - l) / 2, l, l, 0, 0, 240, 240);
+  return c.toDataURL('image/jpeg', .82);
+}
+$('peI').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { foto = await reduce(f); pintaFoto($('peA'), foto); $('peQ').hidden = false; $('peM').textContent = 'Foto lista. Toca Guardar.'; } catch { $('peM').textContent = 'No pude abrir esa imagen. Prueba con una foto JPG o PNG.'; } };
+$('peF').onsubmit = e => { e.preventDefault(); S.perfil = { nombre: $('peN').value.trim(), toca: $('peC').value.trim(), sobre: $('peB').value.trim(), foto, u: ahora() }; if (S.perfil.nombre) S.name = S.perfil.nombre.slice(0, 24); $('per').close(); keep(); cara(); };
 async function respaldo() {
   const f = new Date(), n = `mis-acordes-${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}.json`, b = new Blob([JSON.stringify({ app: 'mis-acordes', v: 1, ...bib() }, null, 1)], { type: 'application/json' });
   const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -673,7 +719,7 @@ async function respaldo() {
 }
 
 // ---------- Navegación ----------
-const V = { canciones: list, tocar: play, agregar: prev, sesion: () => { $('jn').value ||= S.name; pintaSala(false); }, equipos };
+const V = { canciones: list, tocar: play, agregar: prev, sesion: () => { $('jn').value ||= S.name; $('jsong').textContent = song() ? `Vas a empezar con “${song().t}”.` : 'Agrega primero una canción.'; pintaSala(false); }, equipos };
 const go = v => { if (location.hash === '#' + v) route(); else location.hash = v; };
 function route() {
   const h = location.hash.slice(1);
@@ -686,7 +732,7 @@ function route() {
   } else if (/^unirse-[A-Z0-9]{6}$/.test(h)) { if (!sala) $('jc').value = h.slice(7); history.replaceState(null, '', '#sesion'); }
   const x = location.hash.slice(1), v = V[x] ? x : 'canciones';
   for (const k in V) $('v-' + k).hidden = k !== v;
-  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + (v === 'sesion' ? 'tocar' : v); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   // Una edición abierta sin cambios no se queda ocupando Agregar.
   if (v !== 'agregar' && ed) { const s = song(ed); if (s?.x === $('ax').value && s.t === $('at').value && s.a === $('aa').value) nueva(); }
   lado(v);
@@ -732,6 +778,7 @@ const ON = {
   vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').value = ''; $('yt').focus(); },
   vA: () => { Y.a = Y.t; Y.b = null; vabT(); }, vB: () => { if (Y.t > Y.a + 1) { Y.b = Y.t; Y.salto = performance.now(); yHaz('seekTo', Y.a, true); } else aviso('El final debe ir después del inicio.'); vabT(); }, vC: () => { Y.a = Y.b = null; vabT(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lmet: () => E.set('click', !E.click), lx: () => { rueda('lp', 'lroll', false); if (E.click) E.set('click', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
+  bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
   nuE: abreEntrar, nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : abreEntrar(), nuA: saleTodos, nuS: () => N.sincroniza(), nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
@@ -796,7 +843,7 @@ const LOCAL = location.protocol === 'file:';
 viste();
 for (let i = 0; i < 2 && !leido; i++) try { await carga(); } catch { }
 if (!leido) aviso('Este navegador no deja leer tus canciones guardadas. Revisa que no estés en una pestaña privada y vuelve a intentar.', 'Reintentar', () => location.reload());
-sano(); pane('acordes'); nueva(); route(); pintaNube();
+sano(); pane('acordes'); nueva(); route(); pintaNube(); cara();
 navigator.storage?.persist?.().catch(() => { });
 if (!LOCAL && navigator.serviceWorker) { navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r?.update().catch(() => { }); })).catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva.', 'Actualizar', () => location.reload()); if (!$('v-equipos').hidden) equipos(); }); }
 viste(); document.documentElement.dataset.listo = '1';

@@ -3,7 +3,7 @@
 const K = 'mis-acordes-cuenta';
 const orden = l => [...l].sort((x, y) => x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
 // Texto igual para dos bibliotecas iguales, sin importar el orden en que se guardaron.
-export const canon = b => JSON.stringify([orden(b.songs), orden(b.sets), Object.entries(b.del).sort((x, y) => x[0] < y[0] ? -1 : 1)]);
+export const canon = b => JSON.stringify([orden(b.songs), orden(b.sets), Object.entries(b.del).sort((x, y) => x[0] < y[0] ? -1 : 1), b.perfil || null, b.aj || null]);
 
 export class Nube {
   // datos: { url, bib(), aplica(b), limpia(b), une(a, b), ocupado(), estado(clave, texto) }
@@ -49,10 +49,11 @@ export class Nube {
       if (r.igual && canon(antes) === this.ult) return;
       const nube = r.igual ? null : this.d.limpia(r.b), todo = nube ? this.d.une(nube, antes) : antes, txt = canon(todo);
       if (txt !== canon(antes)) this.d.aplica(todo);
+      if (r.d) this.guarda({ d: r.d });
       if (nube && txt === canon(nube)) { this.ver = r.v; this.ult = txt; return; }
       const w = await this.pide({ a: 'guarda', k: this.c.k, v: r.v, b: todo });
-      if (w.ok) { this.ver = w.v; this.ult = txt; return; }
-      if (w.e !== 'cambio') throw new Error('el script no aceptó los datos');
+      if (w.ok) { this.guarda({ d: w.d || 'drive' }); this.ver = w.v; this.ult = txt; return; }
+      if (w.e !== 'cambio') throw new Error(w.m || 'el servicio no aceptó los datos');
       this.ver = 0; // otro equipo guardó primero: se lee, se une y se intenta de nuevo
     }
     throw new Error('hay otro equipo guardando a la vez');
