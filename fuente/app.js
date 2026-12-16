@@ -7,7 +7,7 @@ import qrcode from './vendor/qrcode.js';
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
 const MUESTRA = { id: 'muestra', t: 'Carretera de abril', a: 'Canción de muestra', key: 'G', bpm: 92, lo: 50, hi: 66, u: 1, x: '#Intro\n[G] [D] [Em] [C]\n#Verso\n[G]Salgo temprano con [D]niebla en el cristal\n[Em]llevo tu nombre en la [C]maleta de metal\n[G]Cruza la tarde un [D]río sin volver\n[Em]y yo lo sigo hasta [C]verlo ama[D]necer\n#Coro\n[C]Carretera de a[D]bril, llévame [G]lejos\n[C]que la lluvia me en[D]señe a can[G]tar [G7]\n[C]Si me pierdo en la [D]curva del [Em]tiempo\n[Am]tu voz me sabrá encon[D]trar' };
-let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', vid: { w: 0, op: 15 }, col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
+let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', fondo: 'negro', tinte: 'bronce', vid: { w: 0, op: 15 }, col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
 
 let avT;
 const aviso = t => { $('aviso').textContent = t; $('aviso').hidden = false; clearTimeout(avT); avT = setTimeout(() => $('aviso').hidden = true, 4500); };
@@ -138,7 +138,7 @@ const E = new Motor(() => ({ bpm: song().bpm, n: song().n || 0, seq: sacaSeq(), 
   const p = $('paper'), r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
   if (enCols(p) ? r.left < q.left || r.right > q.right : !rolls.paper && (r.top < q.top + 20 || r.bottom > q.bottom - 90)) trae(p, el, q.height * .3);
 }, () => {
-  $('bas').classList.toggle('on', E.base); $('bas').textContent = E.base ? 'Detener base' : 'Oír base'; $('met').classList.toggle('on', E.click);
+  $('bas').classList.toggle('on', E.base); $('bas').lastElementChild.textContent = E.base ? 'Detener base' : 'Oír base'; $('met').classList.toggle('on', E.click);
   if (!E.on) document.querySelectorAll('.now,.beats .on').forEach(x => x.classList.remove('now', 'on'));
   pantalla(E.on || !!rolls.paper || !$('live').hidden || !!sala);
 });
@@ -581,6 +581,11 @@ function route() {
   V[v]();
 }
 addEventListener('hashchange', route);
+function viste() {
+  const r = document.documentElement; r.dataset.fondo = S.fondo; r.dataset.color = S.tinte;
+  document.querySelector('meta[name=theme-color]').content = { negro: '#000000', grafito: '#1c1c1e', claro: '#f2f2f4' }[S.fondo] || '#000000';
+  for (const k of ['fondo', 'tinte']) document.querySelectorAll(`button[data-${k}]`).forEach(b => { const v = b.dataset[k] === S[k]; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
+}
 const pane = p => { document.querySelectorAll('[data-pane]').forEach(x => x.hidden = x.dataset.pane !== p); document.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x.dataset.p === p)); if (p !== 'prac' && AF.on) mic(); };
 
 let taps = [];
@@ -625,7 +630,7 @@ document.addEventListener('click', e => {
   if (d.open) { cierraMenu(); S.cur = d.open; keep(); go('tocar'); $('paper').scrollTop = 0; }
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
   for (const [k, q] of [['upp', -1], ['dwn', 1]]) if (d[k]) tocaSet(r => { const i = +d[k]; [r.ids[i], r.ids[i + q]] = [r.ids[i + q], r.ids[i]]; });
-  if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.tn) ref(+d.tn); if (d.dia) digitacion(d.dia); if (d.cierra) $(d.cierra).close();
+  if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.fondo || d.tinte) { if (d.fondo) S.fondo = d.fondo; else S.tinte = d.tinte; keep(); viste(); } if (d.tn) ref(+d.tn); if (d.dia) digitacion(d.dia); if (d.cierra) $(d.cierra).close();
   if (d.j) { const x = $('sheet').querySelector(`[data-i="${d.j}"]`), p = $('paper'); trae(p, x); }
 });
 $('sh').addEventListener('click', e => { const x = e.target.closest('.sec'); if (x && sala?.host) { sala.i = +x.dataset.i; difunde(true); } });
@@ -678,5 +683,5 @@ try {
 sano(); pane('tono'); nueva(); route();
 navigator.storage?.persist?.().catch(() => { });
 if (!LOCAL && 'serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva. Cierra la app y vuelve a abrirla.'); if (!$('v-equipos').hidden) equipos(); }); }
-document.documentElement.dataset.listo = '1';
+viste(); document.documentElement.dataset.listo = '1';
 })();
