@@ -362,6 +362,7 @@ export function porSitio(l) {
 // Los sitios titulan distinto; se quitan su nombre y palabras como "acordes". Siempre devuelve [título, autor].
 export function tituloWeb(t) {
   t = t.replace(/\s*[([](?:part|partic|participaci[oó]n|feat|ft)\b[^)\]]*[)\]]/gi, ''); // el invitado no es el autor
+  t = t.replace(/\b(acordes|tablatura|tabs?|bajo|ukelele)\s+por\s+/i, '$1 by '); // Ultimate Guitar en español: “Canción ACORDES por Autor”
   const p = t.split(/\s+[-–—|·]\s+|\s*[:,(){}\[\]]\s*|\s+by\s+/i).map(x => x.replace(/\b(la ?cuerda(\.net)?|cifra club|acordes ?web(\.com)?|e-chords(\.com)?|ultimate[- ]guitar(\.com)?|songsterr|chordify)\b/gi, ' ').replace(/(?<![\p{L}])(acordes|cifras?|letra|tablaturas?|chords?|tabs?|ver \d+|para (?:guitarra|ukelele|ukulele|piano|bajo))(?![\p{L}])/giu, ' ').replace(/^\W*(de|y|e|para|with lyrics)(?=\s|$)|\s(de|y|e|para)\s*$/gi, ' ').replace(/[@\s]+/g, ' ').replace(/^[\s\-–—|·]+|[\s\-–—|·]+$/g, '')).filter(x => /[\p{L}\d]/u.test(x) && !/^(y|e|o|de|para|and|with|lyrics|guitarra|piano|ukulele|ukelele|bajo|teclado)(\s(y|e|o|de|para|and|with|lyrics|guitarra|piano|ukulele|ukelele|bajo|teclado))*$/i.test(x));
   return p.length > 1 ? [p[0], p[1]] : [p[0] || t];
 }

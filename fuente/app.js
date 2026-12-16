@@ -513,7 +513,8 @@ function guarda() {
   if (!r.x) { $('det').textContent = 'Primero pega el texto de la canción.'; return; }
   if (ed && song(ed)?.id === ed) { Object.assign(song(ed), { t: t || 'Sin título', a, x: r.x, key: $('akey').value, u: ahora() }, vid ? { yt: vid } : {}); S.cur = ed; }
   else S.cur = crea(r, t, a, $('akey').value, origen, vid).id;
-  keep(); nueva(); go('tocar');
+  const solo = !song().yt; keep(); nueva(); go('tocar');
+  if (solo) aviso('Esta canción llegó sin video.', 'Buscarlo en YouTube', () => $('ytB').click());
 }
 
 // ---------- En vivo ----------
