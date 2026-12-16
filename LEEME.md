@@ -30,7 +30,7 @@ La app instalada en iPhone o iPad puede guardar sus datos aparte de los del nave
 | Digitación | Variantes de cada acorde con los dedos numerados, y diccionario por nota, tipo y bajo. También se abre al tocar un acorde en la canción. |
 | Afinación | De estándar a 2 tonos abajo. Se puede conservar la posición o conservar el tono. |
 | Columnas | Ajustar a la pantalla, dividir, o dividir en pantalla completa, con altura y ancho. |
-| YouTube | Guarda el enlace con la canción y reproduce el video dentro de la app. |
+| YouTube | Guarda el video con la canción y lo reproduce en una ventana que se mueve, se fija, se achica, repite un fragmento y cambia de velocidad. Acepta el enlace o el código copiado con F12. |
 | Corregir | Toca una línea para cambiar sus acordes o su letra, en el tono que estás viendo. |
 | Imprimir | Imprime o guarda en PDF, en una o dos columnas, con o sin diagramas. |
 

@@ -7,7 +7,7 @@ import qrcode from './vendor/qrcode.js';
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
 const MUESTRA = { id: 'muestra', t: 'Carretera de abril', a: 'Canción de muestra', key: 'G', bpm: 92, lo: 50, hi: 66, u: 1, x: '#Intro\n[G] [D] [Em] [C]\n#Verso\n[G]Salgo temprano con [D]niebla en el cristal\n[Em]llevo tu nombre en la [C]maleta de metal\n[G]Cruza la tarde un [D]río sin volver\n[Em]y yo lo sigo hasta [C]verlo ama[D]necer\n#Coro\n[C]Carretera de a[D]bril, llévame [G]lejos\n[C]que la lluvia me en[D]señe a can[G]tar [G7]\n[C]Si me pierdo en la [D]curva del [Em]tiempo\n[Am]tu voz me sabrá encon[D]trar' };
-let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
+let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', vid: { w: 0 }, col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
 
 let avT;
 const aviso = t => { $('aviso').textContent = t; $('aviso').hidden = false; clearTimeout(avT); avT = setTimeout(() => $('aviso').hidden = true, 4500); };
@@ -193,13 +193,13 @@ function plena(v) {
   document.body.classList.toggle('plena', v); $('pl').hidden = !v;
   if (v) document.documentElement.requestFullscreen?.().catch(() => { }); else if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
   if (!v && S.col.m === 'full') { S.col.m = 'normal'; keep(); }
-  maqueta('paper'); pintaPaneles();
+  maqueta('paper'); pintaPaneles(); if (Y.id) vPone();
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('plena')) plena(false); });
 
 // ---------- Paneles de la barra ----------
 const PANEL = { tr: 'trans', byt: 'pyt', baf: 'paf', bco: 'pco', bim: 'pim' };
-function panel(b) { for (const k in PANEL) { const v = k === b && $(PANEL[k]).hidden; $(PANEL[k]).hidden = !v; $(k).classList.toggle('on', v); $(k).setAttribute('aria-expanded', v); } pintaPaneles(); }
+function panel(b) { for (const k in PANEL) { const v = k === b && $(PANEL[k]).hidden; $(PANEL[k]).hidden = !v; $(k).classList.toggle('on', v); $(k).setAttribute('aria-expanded', v); } $('byt').classList.toggle('on', !$('pyt').hidden || !!Y.id); pintaPaneles(); }
 function pintaPaneles() {
   const s = song(); if (!s) return;
   pintaTrans();
@@ -314,20 +314,74 @@ async function suena() {
   if (!P.dur) { const id = audId; $('ptime').textContent = 'Preparando el audio'; try { await P.load(P.blob); } catch { $('ptime').textContent = 'Este navegador no puede leer ese archivo. Prueba con MP3 o WAV.'; return; } if (audId !== id) return P.clear(); }
   P.play();
 }
+// ---------- YouTube ----------
+// Reproductor oficial incrustado. Se maneja con los mismos mensajes que usa la API IFrame de YouTube (enablejsapi=1);
+// si no contesta, el video sigue funcionando con sus propios botones.
+const YO = 'https://www.youtube.com', Y = { id: null, t: 0, a: null, b: null, ok: false, salto: 0 };
+const yManda = m => $('vmar').firstElementChild?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...m }), YO);
+const yHaz = (func, ...args) => yManda({ event: 'command', func, args });
+const yDice = t => { $('vmsg').textContent = t; $('vmsg').hidden = !t; };
+const minu = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function video(v) {
-  const s = song();
-  $('video').hidden = !v; $('video').innerHTML = v && s?.yt ? `<iframe title="Video de YouTube" src="https://www.youtube-nocookie.com/embed/${esc(s.yt)}?playsinline=1" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><button id="vidX">Cerrar</button>` : '';
+  const id = v && song()?.yt || null;
+  $('video').hidden = !id; $('byt').classList.toggle('on', !!id);
+  if (id && id === Y.id) return vPone();
+  clearInterval(Y.saluda); Object.assign(Y, { id, t: 0, a: null, b: null, ok: false }); $('vmar').innerHTML = ''; yDice(''); vabT(); $('vvel').value = 1; vPanel();
+  if (!id) return;
+  if (LOCAL) yDice('YouTube no reproduce videos en un archivo abierto del equipo. Usa la app publicada.');
+  const f = document.createElement('iframe'), q = new URLSearchParams({ playsinline: 1, enablejsapi: 1, autoplay: 1, rel: 0 });
+  if (!LOCAL) q.set('origin', location.origin);
+  f.title = 'Video de YouTube: ' + song().t; f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.src = `${YO}/embed/${id}?${q}`;
+  f.onload = () => { let n = 0; clearInterval(Y.saluda); Y.saluda = setInterval(() => { if (Y.ok || ++n > 40) return clearInterval(Y.saluda); yManda({ event: 'listening' }); }, 250); };
+  $('vmar').append(f); vPone();
 }
+addEventListener('message', e => {
+  if (e.origin !== YO || !Y.id || e.source !== $('vmar').firstElementChild?.contentWindow) return;
+  let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+  if (!Y.ok) { Y.ok = true; yHaz('addEventListener', 'onError'); }
+  if (d?.event === 'onError') yDice([101, 150].includes(+d.info) ? 'El dueño de este video no permite verlo fuera de YouTube. Busca otra versión de la canción.' : [2, 100].includes(+d.info) ? 'Ese video ya no está disponible. Busca otro.' : 'YouTube no pudo reproducir este video. Prueba con otro.');
+  const t = d?.info?.currentTime;
+  if (!Number.isFinite(t)) return;
+  Y.t = t;
+  if (Y.b != null && t >= Y.b && performance.now() - Y.salto > 700) { Y.salto = performance.now(); yHaz('seekTo', Y.a, true); }
+});
+function vabT() { $('vabT').textContent = Y.a == null ? 'Marca dónde empieza y dónde termina.' : Y.b == null ? `Desde ${minu(Y.a)}. Marca el final.` : `Repite de ${minu(Y.a)} a ${minu(Y.b)}`; $('vB').disabled = Y.a == null; $('vC').disabled = Y.a == null; $('vrep').classList.toggle('on', Y.b != null); }
+function vPanel(k) { for (const [b, p] of [['vrep', 'vab'], ['vaju', 'vop']]) { const v = k === b && $(p).hidden; $(p).hidden = !v; $(b).setAttribute('aria-expanded', v); } vPone(); }
+// Ventana flotante o fija sobre la canción. El iframe nunca cambia de sitio en la página: moverlo reiniciaría el video.
+function vPone() {
+  const v = $('video'), o = S.vid, p = o.fija && $('live').hidden && !document.body.classList.contains('plena');
+  $('vfij').setAttribute('aria-pressed', !!o.fija); $('vmin').setAttribute('aria-pressed', !!o.mini); $('vfij').classList.toggle('on', !!o.fija); $('vmin').classList.toggle('on', !!o.mini);
+  const w = o.mini ? 240 : Math.max(260, Math.min(o.w || (innerWidth < 600 ? 300 : 440), innerWidth - 16, 1000));
+  v.classList.toggle('fija', !!p); v.style.width = w + 'px'; v.style.setProperty('--vh', Math.max(200, Math.min(w * 9 / 16, innerHeight - 130)) + 'px');
+  if (p || v.hidden) { v.style.left = v.style.top = ''; return; }
+  const aw = innerWidth - v.offsetWidth, ah = innerHeight - v.offsetHeight;
+  v.style.left = Math.round((o.x ?? 1) * Math.max(0, aw - 16) + Math.min(8, aw / 2)) + 'px'; v.style.top = Math.round(Math.max(0, (o.y ?? .82) * Math.max(0, ah - 16) + 8)) + 'px';
+}
+addEventListener('resize', () => { if (Y.id) vPone(); });
+$('vvel').onchange = e => yHaz('setPlaybackRate', +e.target.value);
+function vArrastra(el, mueve) {
+  el.addEventListener('pointerdown', e => {
+    if (e.button || e.target.closest('button')) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId); $('video').classList.add('mueve');
+    const r = $('video').getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, m = k => mueve(r, k.clientX - x0, k.clientY - y0);
+    const fin = () => { el.removeEventListener('pointermove', m); el.removeEventListener('lostpointercapture', fin); $('video').classList.remove('mueve'); keep(); };
+    el.addEventListener('pointermove', m); el.addEventListener('lostpointercapture', fin);
+  });
+}
+const frac = (p, libre) => Math.max(0, Math.min(1, (p - 8) / Math.max(1, libre - 16)));
+vArrastra($('vbar'), (r, dx, dy) => { S.vid.fija = false; S.vid.x = frac(r.left + dx, innerWidth - r.width); S.vid.y = frac(r.top + dy, innerHeight - r.height); vPone(); });
+vArrastra($('vtam'), (r, dx) => { const o = S.vid; o.mini = false; o.w = Math.round(Math.max(260, Math.min(r.width + dx, innerWidth - 16, 1000))); vPone(); if (!$('video').classList.contains('fija')) { const q = $('video').getBoundingClientRect(); o.x = frac(r.left, innerWidth - q.width); o.y = frac(r.top, innerHeight - q.height); vPone(); } });
 function halt() { if (E.base) E.set('base', false); if (E.click) E.set('click', false); if (rolls.paper) rueda('paper', 'scr', false); if (P.playing) P.stop(); }
 
 // ---------- Agregar ----------
-let ed = null, origen = null, meta = {}, manual = false;
+let ed = null, origen = null, vid = null, meta = {}, manual = false;
 opts($('akey'), M.KEYS.map(k => [k, k + ' (' + M.keyName(k, 'es') + ')']), 'C');
 function prev() {
   const r = M.parse($('ax').value), c = [...new Set(M.chordsOf(r.x))]; meta = r.meta;
   const g = ed && song(ed)?.x === r.x ? song(ed).key : meta.key && KOK(meta.key) ? meta.key : M.guess(r.x);
   if (!manual) $('akey').value = g;
-  $('det').textContent = c.length ? `Detecté ${c.length} acordes y ${M.secs(r.x).length} secciones.` + (meta.capo ? ` Cejilla en el traste ${meta.capo}.` : '') : 'Pega el texto con los acordes encima de la letra. Reconoce C, D, E y también Do, Re, Mi.';
+  $('det').textContent = c.length ? `Detecté ${c.length} acordes y ${M.secs(r.x).length} secciones.` + (meta.capo ? ` Cejilla en el traste ${meta.capo}.` : '') + (vid ? ' Incluye el video de YouTube.' : '') : 'Pega el texto con los acordes encima de la letra. Reconoce C, D, E y también Do, Re, Mi.';
   $('prev').innerHTML = r.x ? M.sheet({ x: r.x, key: $('akey').value }, { n: 0, modo: S.nota }) : '<p class="note">Aquí verás la canción ordenada.</p>';
   return r;
 }
@@ -346,27 +400,28 @@ function deHtml(h) {
   // Los enlaces de versiones llevan /autor/cancion/; de ahí salen el título y el autor.
   const u = [...d.querySelectorAll('a[href]')].map(a => /^(?:https:\/\/www\.cifraclub\.com(?:\.br)?)?\/([a-z0-9-]+)\/([a-z0-9-]+)\/tabs[a-z-]*\/$/.exec(a.getAttribute('href'))).find(Boolean), bonito = t => t.replace(/-/g, ' ').replace(/(^|\s)\S/g, c => c.toUpperCase());
   const ti = u ? bonito(u[2]) : '';
-  return { x: (k ? `{key: ${k}}\n` : '') + x.replace(/^\s*\n/, ''), t: ti && ti[0] + ti.slice(1).toLowerCase(), a: u ? bonito(u[1]) : '' };
+  return { v: M.ytEn(h), x: (k ? `{key: ${k}}\n` : '') + x.replace(/^\s*\n/, ''), t: ti && ti[0] + ti.slice(1).toLowerCase(), a: u ? bonito(u[1]) : '' };
 }
 // Devuelve true si el contenido traía una canción en HTML.
 function pegaHtml(h) {
   const r = h && /<pre[\s>]/i.test(h) ? deHtml(h) : null;
   if (!r) return false;
-  $('ax').value = r.x; $('at').value ||= r.t; $('aa').value ||= r.a; manual = false; prev(); return true;
+  $('ax').value = r.x; $('at').value ||= r.t; $('aa').value ||= r.a; vid = r.v || vid; manual = false; prev(); return true;
 }
-function nueva(t = '', a = '', x = '', src = null) { ed = null; origen = src; manual = false; $('addT').textContent = 'Pega una canción'; $('at').value = t; $('aa').value = a; $('ax').value = x; prev(); }
-function crea(r, t, a, key, src) {
+function nueva(t = '', a = '', x = '', src = null, v = null) { ed = null; origen = src; vid = v; manual = false; $('addT').textContent = 'Pega una canción'; $('at').value = t; $('aa').value = a; $('ax').value = x; prev(); }
+function crea(r, t, a, key, src, yt) {
   const s = { id: nid(), t: t || r.meta.t || 'Sin título', a: a || r.meta.a || '', x: r.x, key, bpm: r.meta.bpm || 90, lo: 50, hi: 64, n: 0, capo: 0, u: ahora() };
   // Si la página indica cejilla, los acordes escritos son posiciones: se guardan en el tono real y se muestran igual.
   if (r.meta.capo) { const c = r.meta.capo; s.x = s.x.replace(/\[([^\]]+)\]/g, (q, x) => M.CH.test(x) ? `[${M.chord(x, c, key, 'en')}]` : q); s.key = M.shiftKey(key, c); s.capo = c; }
   if (src) s.src = src;
+  if (yt) s.yt = yt;
   const l = M.limpia(s); S.songs.push(l); return l;
 }
 function guarda() {
   const r = prev(), t = $('at').value.trim(), a = $('aa').value.trim();
   if (!r.x) { $('det').textContent = 'Primero pega el texto de la canción.'; return; }
-  if (ed && song(ed)?.id === ed) { Object.assign(song(ed), { t: t || 'Sin título', a, x: r.x, key: $('akey').value, u: ahora() }); S.cur = ed; }
-  else S.cur = crea(r, t, a, $('akey').value, origen).id;
+  if (ed && song(ed)?.id === ed) { Object.assign(song(ed), { t: t || 'Sin título', a, x: r.x, key: $('akey').value, u: ahora() }, vid ? { yt: vid } : {}); S.cur = ed; }
+  else S.cur = crea(r, t, a, $('akey').value, origen, vid).id;
   keep(); nueva(); go('tocar');
 }
 
@@ -380,13 +435,13 @@ function vivo() {
   $('lky').textContent = M.keyName(M.shiftKey(s.key, n), modoK()); pintaVel();
 }
 function enVivo(id) {
-  halt(); corrige(false); video(false);
+  halt(); corrige(false);
   const r = set().ids.filter(i => S.songs.some(s => s.id === i)); lids = id && !r.includes(id) ? [id] : r;
   if (!lids.length) return;
-  li = Math.max(0, lids.indexOf(id)); $('live').hidden = false; vivo(); $('lp').scrollTop = $('lp').scrollLeft = 0; $('lp').focus(); pantalla(true);
+  li = Math.max(0, lids.indexOf(id)); $('live').hidden = false; if (Y.id) vPone(); vivo(); $('lp').scrollTop = $('lp').scrollLeft = 0; $('lp').focus(); pantalla(true);
   if (sala?.host) { sala.id = lids[li]; sala.i = 0; difunde(); }
 }
-const mueve = d => { const k = li + d; if (k < 0 || k >= lids.length) return; rueda('lp', 'lroll', false); li = k; vivo(); $('lp').scrollTop = $('lp').scrollLeft = 0; if (sala?.host) { sala.id = lids[li]; sala.i = 0; difunde(); } };
+const mueve = d => { const k = li + d; if (k < 0 || k >= lids.length) return; rueda('lp', 'lroll', false); video(false); li = k; vivo(); $('lp').scrollTop = $('lp').scrollLeft = 0; if (sala?.host) { sala.id = lids[li]; sala.i = 0; difunde(); } };
 // Pedales Bluetooth: se comportan como un teclado que envía flechas o avance de página.
 addEventListener('keydown', e => {
   if ($('live').hidden) return;
@@ -486,7 +541,7 @@ function equipos() {
   $('bkT').textContent = `Tienes ${cuantas(S.songs.length)} en este equipo. ` + (d < 0 ? 'Aún no has guardado un respaldo.' : d ? `Último respaldo: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Último respaldo: hoy.');
   $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = cx(); $('bu').value = S.bus; $('bc').value = S.clave;
   const app = location.href.split('#')[0];
-  $('bm').href = `javascript:${encodeURIComponent(`(()=>{const c=document.querySelector('pre[data-chord-content]'),k=/Ton[oa]m?:\\s*([A-G][#b]?m?)/.exec((document.querySelector('[data-chord-config]')||{}).textContent||'');const s=c?(k?'{key: '+k[1]+'}\\n':'')+c.innerText:String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(p=>p.innerText).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}open(${JSON.stringify(app)}+'#importar='+encodeURIComponent(JSON.stringify({x:s.slice(0,40000),t:document.title,w:location.href})))})()`)}`;
+  $('bm').href = `javascript:${encodeURIComponent(`(()=>{const c=document.querySelector('pre[data-chord-content]'),k=/Ton[oa]m?:\\s*([A-G][#b]?m?)/.exec((document.querySelector('[data-chord-config]')||{}).textContent||'');const s=c?(k?'{key: '+k[1]+'}\\n':'')+c.innerText:String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(p=>p.innerText).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}const y=document.querySelector('iframe[src*="youtube"]'),H=(y?y.src:'')+' '+document.documentElement.innerHTML,v=[/youtube(?:-nocookie)?\\.com\\/embed\\/([\\w-]{11})/,/"(?:youtube_?id|videoId|yt_?id)"\\s*:\\s*"([\\w-]{11})"/i,/(?:ytimg\\.com|img\\.youtube\\.com)\\/vi(?:_webp)?\\/([\\w-]{11})\\//].map(r=>r.exec(H)).find(Boolean);open(${JSON.stringify(app)}+'#importar='+encodeURIComponent(JSON.stringify({x:s.slice(0,40000),t:document.title,v:v?v[1]:'',w:location.href})))})()`)}`;
   const lista = !!navigator.serviceWorker?.controller;
   $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !('serviceWorker' in navigator) ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
 }
@@ -504,7 +559,7 @@ function route() {
   if (h.startsWith('importar=')) {
     try {
       const d = JSON.parse(decodeURIComponent(h.slice(9))), p = M.tituloWeb(String(d.t || ''));
-      nueva(p[0] || '', p[1] || '', String(d.x || ''), /^https?:\/\//.test(d.w) ? d.w : null); aviso('Revisa el título y el autor antes de guardar.');
+      nueva(p[0] || '', p[1] || '', String(d.x || ''), /^https?:\/\//.test(d.w) ? d.w : null, /^[\w-]{11}$/.test(d.v) ? d.v : null); aviso('Revisa el título y el autor antes de guardar.');
     } catch { aviso('No pude leer la canción enviada.'); }
     history.replaceState(null, '', '#agregar');
   } else if (/^unirse-[A-Z0-9]{6}$/.test(h)) { if (!sala) $('jc').value = h.slice(7); history.replaceState(null, '', '#sesion'); }
@@ -523,7 +578,7 @@ const ON = {
   setRen: () => { const n = prompt('Nuevo nombre', set().name)?.trim(); if (n) tocaSet(r => r.name = n.slice(0, 80)); },
   setDel: () => { const r = set(); if (confirm(`¿Borrar el repertorio "${r.name}"? Las canciones se conservan.`)) { S.del[r.id] = ahora(); S.sets = S.sets.filter(s => s !== r); sano(); keep(); list(); } },
   dn: () => tono(-1), up: () => tono(1), ld: () => tono(-1), lu: () => tono(1), vm: () => ponVel(vel() - 1), vp: () => ponVel(vel() + 1), lvm: () => ponVel(vel() - 1), lvp: () => ponVel(vel() + 1),
-  tr: () => panel('tr'), byt: () => panel('byt'), baf: () => panel('baf'), bco: () => panel('bco'), bim: () => panel('bim'),
+  tr: () => panel('tr'), byt: () => { if (!$('pyt').hidden || !song().yt) panel('byt'); else { panel(); video($('video').hidden); } }, baf: () => panel('baf'), bco: () => panel('bco'), bim: () => panel('bim'),
   bdg: () => { const s = song(), c = M.chordsOf(s.x)[0]; digitacion(c ? M.chord(c, M.vis(s), s.key, 'en') : 'C'); }, doir: () => rasgueo(M.suena(M.elegida(digC, S.dig) || [])), igo: imprime,
   chm: () => pct('h', -5), chp: () => pct('h', 5), cwm: () => pct('w', -5), cwp: () => pct('w', 5), plx: () => plena(false), pla: () => pasaCol('paper', -1), plb: () => pasaCol('paper', 1), plr: () => rueda('paper', 'scr', !rolls.paper),
   bed: () => corrige(!corr), cfin: () => corrige(false), undo: () => { const h = previo.get(song().id); if (h?.length) { upd({ x: h.pop() }); corrige(true); } }, ctodo: () => { corrige(false); $('edit').click(); },
@@ -541,6 +596,8 @@ const ON = {
   } catch { $('ax').focus(); aviso('Mantén pulsado el cuadro de texto y elige Pegar.'); } },
   pplay: suena, pdel: async () => { await D.borrar('audio', song().id); audioDe(song().id, true); }, semGo: () => { $('sem').value = song().n || 0; audU(); },
   pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); panel(); },
+  vidX: () => video(false), vfij: () => { S.vid.fija = !S.vid.fija; keep(); vPone(); }, vmin: () => { S.vid.mini = !S.vid.mini; keep(); vPone(); }, vrep: () => vPanel('vrep'), vaju: () => vPanel('vaju'), vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').focus(); $('yt').select(); },
+  vA: () => { Y.a = Y.t; Y.b = null; vabT(); }, vB: () => { if (Y.t > Y.a + 1) { Y.b = Y.t; Y.salto = performance.now(); yHaz('seekTo', Y.a, true); } else aviso('El final debe ir después del inicio.'); vabT(); }, vC: () => { Y.a = Y.b = null; vabT(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lx: () => { rueda('lp', 'lroll', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
@@ -551,7 +608,7 @@ $('bm').onclick = e => { e.preventDefault(); aviso(LOCAL ? 'Este botón funciona
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset;
   if (!d) return;
-  if (b.id === 'busca') { $('find').focus(); buscar(); } if (b.id === 'vidX') video(false);
+  if (b.id === 'busca') { $('find').focus(); buscar(); }
   if (d.open) { cierraMenu(); S.cur = d.open; keep(); go('tocar'); $('paper').scrollTop = 0; }
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
   for (const [k, q] of [['upp', -1], ['dwn', 1]]) if (d[k]) tocaSet(r => { const i = +d[k]; [r.ids[i], r.ids[i + q]] = [r.ids[i + q], r.ids[i]]; });
@@ -581,7 +638,7 @@ for (const i of ['nota', 'ver']) $(i).onchange = e => { S[i] = e.target.value; k
 $('spd').oninput = e => ponVel(+e.target.value); $('loop').onchange = () => { seq = null; E.beat = 0; };
 $('file').onchange = async e => { const f = e.target.files[0], id = song().id; if (!f) return; try { await D.guardar('audio', id, { name: f.name, blob: f }); audioDe(id, true); } catch { $('fname').textContent = 'No hay espacio para guardar ese archivo.'; } };
 $('ppos').oninput = () => arr = true; $('ppos').onchange = e => { arr = false; if (P.dur) P.seek(e.target.value / 1000 * P.dur); }; $('rate').oninput = $('sem').oninput = audU;
-$('yt').onchange = e => { const v = e.target.value.trim(), id = M.ytId(v); $('ytM').textContent = v && !id ? 'Ese enlace no es de un video de YouTube.' : ''; if (!v || id) { const s = song(); if (id) s.yt = id; else delete s.yt; $('yt').blur(); upd({}); video(!!id); if (id) panel(); } };
+$('yt').onchange = e => { const v = e.target.value.trim(), id = M.ytId(v) || M.ytEn(v); $('ytM').textContent = v && !id ? 'Ahí no encontré un video de YouTube.' : ''; if (!v || id) { const s = song(); if (id) s.yt = id; else delete s.yt; $('yt').blur(); upd({}); video(!!id); if (id) panel(); } };
 $('yt').addEventListener('paste', () => setTimeout(() => $('yt').onchange({ target: $('yt') }), 0));
 $('paf').onchange = e => { if (e.target.name === 'af') afina(+e.target.value); else { S.afm = e.target.value; keep(); } };
 $('pco').onchange = e => { S.col.m = e.target.value; keep(); if (S.col.m === 'full') { panel(); plena(true); } else { $('paper').scrollLeft = 0; maqueta('paper'); } };
