@@ -131,7 +131,7 @@ function upd(o) { const s = song(); Object.assign(s, o); s.u = ahora(); keep(); 
 
 let seq = null;
 const sacaSeq = () => seq ??= [...$('sheet').querySelectorAll($('loop').value === '' ? 'b[data-c]' : `[data-i="${$('loop').value}"] b[data-c]`)];
-const E = new Motor(() => ({ bpm: song().bpm, n: song().n || 0, seq: sacaSeq() }), (b, el) => {
+const E = new Motor(() => ({ bpm: song().bpm, n: song().n || 0, seq: sacaSeq(), voz: c => { const s = song(), p = M.elegida(M.chord(c, M.vis(s), s.key, 'en'), S.dig); return p && M.suena(p).map(m => m + (s.capo || 0) - (s.af || 0)); } }), (b, el) => {
   [...$('beats').children].forEach((x, i) => x.classList.toggle('on', i === b));
   if (!el?.isConnected) return;
   $('sheet').querySelector('.now')?.classList.remove('now'); el.classList.add('now');

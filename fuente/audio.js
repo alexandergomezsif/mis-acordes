@@ -1,5 +1,6 @@
 // Sonido: metrónomo, base guía, afinador y reproductor con cambio de tono.
 import { SoundTouch, SimpleFilter, WebAudioBufferSource, getWebAudioNode } from './vendor/soundtouch.js';
+import { cuerda } from './guitarra.js';
 import { notes, midiName } from './musica.js';
 let ac;
 export const ctx = () => { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); return ac; };
@@ -10,8 +11,30 @@ function tone(f, t, d, v, type = 'triangle') {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
 }
-export const rasgueo = l => { ctx(); l.forEach((m, i) => tone(hz(m), ac.currentTime + .03 + i * .045, 2.2, .13)); };
-export const ref = m => { ctx(); tone(hz(m), ac.currentTime + .02, 3, .3); };
+// Caja de la guitarra: resonancias del cuerpo y un limitador para que seis cuerdas juntas no saturen.
+let caja; const hechas = new Map(); let sonando = [];
+function cuerpo() {
+  if (caja) return caja;
+  caja = ac.createGain(); caja.gain.value = .34; let x = caja;
+  for (const [type, f, q, g] of [['highpass', 65, .7, 0], ['peaking', 105, 2.2, 4], ['peaking', 205, 2.5, 3.5], ['peaking', 420, 1.6, -2], ['peaking', 2600, 1, 2.5], ['lowpass', 7500, .6, 0]]) { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = g; x.connect(b); x = b; }
+  const c = ac.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 8; c.attack.value = .002; c.release.value = .2;
+  x.connect(c).connect(ac.destination); return caja;
+}
+function pulsada(m) {
+  if (!hechas.has(m)) { const d = cuerda(m, ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate); b.getChannelData(0).set(d); hechas.set(m, b); }
+  return hechas.get(m);
+}
+// Toca las cuerdas de grave a aguda. Al volver a tocar, la mano apaga lo que venía sonando.
+function toca(l, t, paso, v = 1) {
+  const dest = cuerpo(), bs = l.map(pulsada); t ??= ac.currentTime + .03;
+  for (const g of sonando) { g.gain.setValueAtTime(g.vol, t); g.gain.linearRampToValueAtTime(0, t + .06); }
+  sonando = bs.map((b, i) => {
+    const s = ac.createBufferSource(), g = ac.createGain(), k = g.vol = v * (1 - i * .035);
+    s.buffer = b; g.gain.value = k; s.connect(g).connect(dest); s.start(t + i * paso); s.onended = () => g.disconnect(); return g;
+  });
+}
+export const rasgueo = l => { ctx(); toca(l, null, .032); };
+export const ref = m => { ctx(); toca([m], null, 0, 1.6); };
 
 // Motor de ritmo. get() entrega { bpm, n, seq } en cada pulso, así los cambios se oyen al instante.
 export class Motor {
@@ -22,18 +45,19 @@ export class Motor {
     if (k === 'base' && v) this.beat = 0;
     if (want && !this.on) { ctx(); this.on = true; this.beat = 0; this.next = ac.currentTime + .1; this.t = setInterval(() => this.tick(), 25); }
     if (!want && this.on) { this.on = false; clearInterval(this.t); }
+    if (k === 'base' && !v) toca([], null, 0);
     this.onState();
   }
   tick() {
     if (this.next < ac.currentTime - .3) this.next = ac.currentTime + .05;
     while (this.next < ac.currentTime + .12) {
-      const { bpm, n, seq } = this.get(), b = this.beat++, t = this.next;
+      const { bpm, n, seq, voz } = this.get(), b = this.beat++, t = this.next;
       let el = null;
       if (this.click) tone(b % 4 ? 900 : 1400, t, .05, .2, 'square');
       if (this.base && b % 4 === 0 && seq.length) {
         el = seq[(b / 4) % seq.length];
-        const c = notes(el.dataset.c, n);
-        if (c) { tone(hz(c.bass), t, 1.8, .16); c.notes.forEach((x, i) => tone(hz(x), t + i * .018, 1.6, .07)); }
+        const c = notes(el.dataset.c, n), l = voz?.(el.dataset.c);
+        if (l?.length || c) toca(l?.length ? l : [c.bass, ...c.notes], t, .022, .85);
       }
       setTimeout(() => this.on && this.onBeat(b % 4, el), Math.max(0, (t - ac.currentTime) * 1000));
       this.next += 60 / bpm;
