@@ -8,7 +8,7 @@ import { Nube } from './nube.js';
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
 const MUESTRA = { id: 'muestra', t: 'Carretera de abril', a: 'Canción de muestra', key: 'G', bpm: 92, lo: 50, hi: 66, u: 1, x: '#Intro\n[G] [D] [Em] [C]\n#Verso\n[G]Salgo temprano con [D]niebla en el cristal\n[Em]llevo tu nombre en la [C]maleta de metal\n[G]Cruza la tarde un [D]río sin volver\n[Em]y yo lo sigo hasta [C]verlo ama[D]necer\n#Coro\n[C]Carretera de a[D]bril, llévame [G]lejos\n[C]que la lluvia me en[D]señe a can[G]tar [G7]\n[C]Si me pierdo en la [D]curva del [Em]tiempo\n[Am]tu voz me sabrá encon[D]trar' };
-let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', ord: 'rec', ult: {}, rec: [], riel: false, cuenta: true, fondo: 'negro', tinte: 'bronce', vid: { w: 0, op: 15 }, col: { m: 'no', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
+let S = { songs: [MUESTRA], sets: [{ id: 'principal', name: 'Mi repertorio', ids: ['muestra'], u: 1 }], del: {}, cur: 'muestra', set: 'principal', ls: 20, cs: 18, nota: 'en', ver: '', vlo: 45, vhi: 64, spd: 22, live: 28, sz: 22, sver: '', dis: 2, ord: 'rec', ult: {}, rec: [], riel: false, cuenta: true, fondo: 'negro', tinte: 'bronce', vid: { w: 0, op: 15 }, col: { m: 'auto', h: 100, w: 100 }, dig: {}, afm: 'pos', imp: { z: 12, c: 1, d: true }, name: '', bus: '', clave: '', cx: '', bk: 0 };
 
 let avT;
 // Con una acción, el aviso se queda hasta que la persona decida.
@@ -25,6 +25,7 @@ async function carga() {
   if (!o) return;
   const b = M.limpiaBib(o), yo = document.documentElement.dataset.listo ? M.limpiaBib(S) : null;
   S = { ...S, ...o, ...(b && yo ? M.une(b, yo) : b || {}) }; if (S.col.m === 'full') S.col.m = 'normal';
+  if (!o.dis) { if (S.col.m === 'no') S.col = { ...S.col, m: 'auto' }; S.dis = 2; } // el diseño nuevo usa dos columnas por defecto
 }
 function keep() {
   N?.toca();
@@ -188,21 +189,27 @@ const tono = d => { const s = enUso(); s.n = d ? ((s.n || 0) + d) % 12 : 0; s.u 
 // La hoja se parte en columnas y se avanza hacia la derecha. "Ajustar" busca la letra más grande que cabe completa.
 const HOJA = { paper: 'sheet', lp: 'lsheet' }, enCols = p => p.classList.contains('encol');
 function maqueta(id) {
-  const p = $(id), q = $(HOJA[id]), c = S.col, L = id === 'lp' ? S.live : S.ls, A = id === 'lp' ? S.live * .9 : S.cs, on = c.m !== 'no';
+  const p = $(id), q = $(HOJA[id]), c = S.col, L = id === 'lp' ? S.live : S.ls, A = id === 'lp' ? S.live * .9 : S.cs, auto = c.m === 'auto';
+  let on = c.m !== 'no' && !(auto && p.clientWidth < 820);
   if (!q || !p.clientHeight) return;
   const letra = z => { p.style.setProperty('--ls', z + 'px'); p.style.setProperty('--cs', z * A / L + 'px'); };
   p.classList.toggle('encol', on); q.style.cssText = ''; letra(L);
   if (!on) return;
-  p.scrollTop = 0;
+  const largo = q.offsetHeight, arriba0 = p.scrollTop; p.scrollTop = 0;
   const e = getComputedStyle(p), an = p.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight), j = id === 'paper' && $('jump').offsetHeight ? $('jump').offsetHeight + 14 : 0;
-  // La separación tapa el margen de la hoja: así no asoma un pedazo de la columna siguiente.
-  const sep = Math.max(26, parseFloat(e.paddingRight) + 4);
+  // La separación tapa el margen de la hoja: así no asoma un pedazo de la columna siguiente ni su línea.
+  const sep = Math.max(26, parseFloat(e.paddingRight) * 2 + 4);
   const al = Math.max(110, (p.clientHeight - parseFloat(e.paddingTop) - parseFloat(e.paddingBottom) - j) * c.h / 100);
+  const natural = () => {
+    q.classList.add('mide'); const l = [...q.querySelectorAll('.ln')].map(x => x.offsetWidth).sort((x, y) => x - y), w = Math.min((l[Math.floor(l.length * .88)] || an) + 4, an); q.classList.remove('mide'); return w; // unas pocas líneas muy largas no deciden el ancho de todas
+  };
   const arma = () => {
-    q.classList.add('mide'); const l = [...q.querySelectorAll('.ln')].map(x => x.offsetWidth).sort((x, y) => x - y), w = Math.min((l[Math.floor(l.length * .88)] || an) + 4, an); q.classList.remove('mide'); // unas pocas líneas muy largas no deciden el ancho de todas
+    const w = auto ? Math.min(natural(), (an - sep) / 2) : natural();
     q.style.cssText = `height:${al}px;width:${an}px;column-width:${Math.max(150, Math.min(an, w * c.w / 100))}px;column-gap:${sep}px;column-fill:auto`;
     return q.scrollWidth <= an + 2;
   };
+  // Automático: solo si caben dos columnas sin partir casi todas las líneas y la canción no cabe en una.
+  if (auto && (largo <= al || natural() * .85 > (an - sep) / 2)) { p.classList.remove('encol'); q.style.cssText = ''; p.scrollTop = arriba0; return; }
   if (c.m === 'pantalla') { let a = 11, b = 46; for (let i = 0; i < 7; i++) { const k = (a + b) / 2; letra(k); if (arma()) a = k; else b = k; } letra(a); }
   arma();
 }
@@ -248,7 +255,7 @@ function velTempo() {
 }
 const ponBpm = v => upd({ bpm: Math.max(40, Math.min(220, v)) });
 function afina(k) { const s = song(), d = k - (s.af || 0), o = { af: k }; if (S.afm === 'pos') o.n = ((s.n || 0) - d) % 12; upd(o); }
-function pct(k, d) { S.col[k] = Math.max(40, Math.min(100, S.col[k] + d)); if (S.col.m === 'no') S.col.m = 'normal'; keep(); pintaPaneles(); maqueta('paper'); }
+function pct(k, d) { S.col[k] = Math.max(40, Math.min(100, S.col[k] + d)); if (S.col.m === 'no' || S.col.m === 'auto') S.col.m = 'normal'; keep(); pintaPaneles(); maqueta('paper'); }
 
 // ---------- Imprimir ----------
 function imprime() {
@@ -399,7 +406,7 @@ function vPone() {
   v.classList.toggle('trans', !!o.tr && !Y.oculto); v.classList.toggle('oculto', Y.oculto); v.classList.toggle('mini', !!o.mini); v.style.setProperty('--vo', op / 100);
   $('vtra').classList.toggle('on', !!o.tr); $('vtra').setAttribute('aria-pressed', !!o.tr); $('vopa').value = op; $('vopT').textContent = op + ' %';
   const ot = Y.oculto ? 'Mostrar video' : 'Ocultar y pausar'; $('vocu').title = ot; $('vocu').setAttribute('aria-label', ot); $('vocu').setAttribute('aria-expanded', !Y.oculto);
-  const w = Y.oculto ? 168 : o.mini ? 240 : Math.max(260, Math.min(o.w || (innerWidth < 600 ? 300 : 440), innerWidth - 16, 1000));
+  const w = Y.oculto ? 168 : o.mini ? 240 : Math.max(260, Math.min(o.w || (innerWidth < 600 ? 300 : 360), innerWidth - 16, 1000));
   v.classList.toggle('fija', !!p); v.style.width = w + 'px'; v.style.setProperty('--vh', Math.max(200, Math.min(w * 9 / 16, innerHeight - 130)) + 'px');
   if (p || v.hidden) { v.style.left = v.style.top = ''; return; }
   const aw = innerWidth - v.offsetWidth, ah = innerHeight - v.offsetHeight;
