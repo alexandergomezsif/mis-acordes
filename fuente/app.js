@@ -123,7 +123,7 @@ function play() {
   $('bpm').value = s.bpm; $('bpmT').textContent = s.bpm + ' pulsos por minuto';
   const lv = $('loop').value; opts($('loop'), [['', 'Toda la canción'], ...z.map((a, i) => [i, a.n])], ''); if (lv !== '' && z[lv]) $('loop').value = lv;
   $('srcP').hidden = !s.src; if (s.src) $('src').href = s.src;
-  if (document.activeElement !== $('yt')) $('yt').value = s.yt ? 'https://youtu.be/' + s.yt : ''; $('ytGo').disabled = !s.yt; $('ytB').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.t + ' ' + s.a);
+  if (document.activeElement !== $('yt')) $('yt').value = s.yt ? 'https://youtu.be/' + s.yt : ''; $('ytGo').disabled = !s.yt; $('ytQ').hidden = !s.yt; $('ytB').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.t + ' ' + s.a);
   $('tune').innerHTML = cuerdas().map(a => `<button data-tn="${a[0]}">${a[1]}</button>`).join('');
   seq = null; audioDe(s.id); maqueta('paper');
 }
@@ -317,7 +317,7 @@ async function suena() {
 // ---------- YouTube ----------
 // Reproductor oficial incrustado. Se maneja con los mismos mensajes que usa la API IFrame de YouTube (enablejsapi=1);
 // si no contesta, el video sigue funcionando con sus propios botones.
-const YO = 'https://www.youtube.com', Y = { id: null, t: 0, a: null, b: null, ok: false, salto: 0, anda: false, oculto: false, sigue: false };
+const YO = 'https://www.youtube.com', Y = { id: null, t: 0, a: null, b: null, ok: false, salto: 0, anda: false, oculto: false, sigue: false, nuevo: null, tit: '' };
 const yManda = m => $('vmar').firstElementChild?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...m }), YO);
 const yHaz = (func, ...args) => yManda({ event: 'command', func, args });
 const yDice = (t, sale) => { $('vmsg').textContent = t; $('vmsg').hidden = !t; if (sale) { const a = document.createElement('a'); a.href = 'https://www.youtube.com/watch?v=' + Y.id; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir en YouTube'; $('vmsg').append(' ', a); } vPone(); };
@@ -326,7 +326,7 @@ function video(v) {
   const id = v && song()?.yt || null;
   $('video').hidden = !id; $('byt').classList.toggle('on', !!id);
   if (id && id === Y.id) return vPone();
-  clearInterval(Y.saluda); Object.assign(Y, { id, t: 0, a: null, b: null, ok: false, anda: false, oculto: false, sigue: false }); $('vmar').innerHTML = ''; yDice(''); vabT(); $('vvel').value = 1; vPanel();
+  clearInterval(Y.saluda); Object.assign(Y, { id, t: 0, a: null, b: null, ok: false, anda: false, oculto: false, sigue: false, tit: '' }); $('vmar').innerHTML = ''; yDice(''); vabT(); $('vvel').value = 1; vPanel();
   if (!id) return;
   if (LOCAL) yDice('YouTube no reproduce videos en un archivo abierto del equipo. Usa la app publicada.', true);
   const f = document.createElement('iframe'), q = new URLSearchParams({ playsinline: 1, enablejsapi: 1, autoplay: 1, rel: 0 });
@@ -334,7 +334,7 @@ function video(v) {
   f.title = 'Video de YouTube: ' + song().t; f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
   f.src = `${YO}/embed/${id}?${q}`;
   f.onload = () => { let n = 0; clearInterval(Y.saluda); Y.saluda = setInterval(() => { if (Y.ok || ++n > 40) return clearInterval(Y.saluda); yManda({ event: 'listening' }); }, 250); };
-  $('vmar').append(f); vPone();
+  $('vmar').append(f); vConfirma();
 }
 addEventListener('message', e => {
   if (e.origin !== YO || !Y.id || e.source !== $('vmar').firstElementChild?.contentWindow) return;
@@ -342,12 +342,17 @@ addEventListener('message', e => {
   if (!Y.ok) { Y.ok = true; yHaz('addEventListener', 'onError'); }
   if (d?.event === 'onError') yDice([101, 150].includes(+d.info) ? 'Este video no se puede ver aquí: está restringido en tu país o fuera de YouTube. Prueba otra versión.' : [2, 100].includes(+d.info) ? 'Ese video ya no está disponible. Busca otro.' : 'YouTube no pudo reproducir este video. Prueba con otro.', true);
   if (Number.isFinite(d?.info?.playerState)) Y.anda = [1, 3].includes(d.info.playerState);
+  const ti = d?.info?.videoData?.title;
+  if (ti && ti !== Y.tit) { Y.tit = String(ti).slice(0, 200); vConfirma(); }
   const t = d?.info?.currentTime;
   if (!Number.isFinite(t)) return;
   Y.t = t;
   if (Y.b != null && t >= Y.b && performance.now() - Y.salto > 700) { Y.salto = performance.now(); yHaz('seekTo', Y.a, true); }
 });
 function vabT() { $('vabT').textContent = Y.a == null ? 'Marca dónde empieza y dónde termina.' : Y.b == null ? `Desde ${minu(Y.a)}. Marca el final.` : `Repite de ${minu(Y.a)} a ${minu(Y.b)}`; $('vB').disabled = Y.a == null; $('vC').disabled = Y.a == null; $('vrep').classList.toggle('on', Y.b != null); }
+// Un video recién puesto pregunta si corresponde a la canción, con el título que entrega YouTube.
+function vConfirma() { const s = song(), v = !!Y.id && Y.nuevo === s?.id + Y.id; $('vcon').hidden = !v; if (v) $('vtit').textContent = (Y.tit ? `Video: “${Y.tit}”. ` : '') + `¿Es el de “${s.t}”?`; vPone(); }
+function quitaVideo() { const s = song(); if (!s?.yt) return; delete s.yt; Y.nuevo = null; video(false); upd({}); aviso('Video quitado de esta canción.'); if (!$('live').hidden) return; if ($('pyt').hidden) panel('byt'); $('yt').value = ''; }
 function vPanel(k) { for (const [b, p] of [['vrep', 'vab'], ['vaju', 'vop']]) { const v = k === b && $(p).hidden; $(p).hidden = !v; $(b).setAttribute('aria-expanded', v); } vPone(); }
 // Ventana flotante o fija sobre la canción. El iframe nunca cambia de sitio en la página: moverlo reiniciaría el video.
 function vPone() {
@@ -603,7 +608,8 @@ const ON = {
   pplay: suena, pdel: async () => { await D.borrar('audio', song().id); audioDe(song().id, true); }, semGo: () => { $('sem').value = song().n || 0; audU(); },
   pa: () => { P.a = P.time; P.b = null; abT(); }, pb: () => { if (P.a != null && P.time > P.a + .3) P.b = P.time; abT(); }, pc: () => { P.a = P.b = null; abT(); }, ytGo: () => { video(true); panel(); },
   vidX: () => video(false), vfij: () => { S.vid.fija = !S.vid.fija; keep(); vPone(); }, vmin: () => { S.vid.mini = !S.vid.mini; keep(); vPone(); }, vrep: () => vPanel('vrep'), vtra: () => { S.vid.tr = !S.vid.tr; keep(); vPone(); },
-  vocu: () => { Y.oculto = !Y.oculto; if (Y.oculto) { Y.sigue = Y.anda; yHaz('pauseVideo'); vPanel(); } else { if (Y.sigue) yHaz('playVideo'); vPone(); } }, vaju: () => vPanel('vaju'), vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').focus(); $('yt').select(); },
+  vocu: () => { Y.oculto = !Y.oculto; if (Y.oculto) { Y.sigue = Y.anda; yHaz('pauseVideo'); vPanel(); } else { if (Y.sigue) yHaz('playVideo'); vPone(); } }, vaju: () => vPanel('vaju'), vqui: quitaVideo, vno: quitaVideo, ytQ: quitaVideo, vsi: () => { Y.nuevo = null; vConfirma(); },
+  vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').value = ''; $('yt').focus(); },
   vA: () => { Y.a = Y.t; Y.b = null; vabT(); }, vB: () => { if (Y.t > Y.a + 1) { Y.b = Y.t; Y.salto = performance.now(); yHaz('seekTo', Y.a, true); } else aviso('El final debe ir después del inicio.'); vabT(); }, vC: () => { Y.a = Y.b = null; vabT(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lx: () => { rueda('lp', 'lroll', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
@@ -645,7 +651,13 @@ for (const i of ['nota', 'ver']) $(i).onchange = e => { S[i] = e.target.value; k
 $('spd').oninput = e => ponVel(+e.target.value); $('loop').onchange = () => { seq = null; E.beat = 0; };
 $('file').onchange = async e => { const f = e.target.files[0], id = song().id; if (!f) return; try { await D.guardar('audio', id, { name: f.name, blob: f }); audioDe(id, true); } catch { $('fname').textContent = 'No hay espacio para guardar ese archivo.'; } };
 $('ppos').oninput = () => arr = true; $('ppos').onchange = e => { arr = false; if (P.dur) P.seek(e.target.value / 1000 * P.dur); }; $('rate').oninput = $('sem').oninput = audU;
-$('yt').onchange = e => { const v = e.target.value.trim(), id = M.ytId(v) || M.ytEn(v); $('ytM').textContent = v && !id ? 'Ahí no encontré un video de YouTube.' : ''; if (!v || id) { const s = song(); if (id) s.yt = id; else delete s.yt; $('yt').blur(); upd({}); video(!!id); if (id) panel(); } };
+$('yt').onchange = e => {
+  const v = e.target.value.trim(), id = M.ytId(v) || M.ytEn(v), s = song();
+  $('ytM').textContent = v && !id ? 'Ahí no encontré un video de YouTube.' : '';
+  if (!id) return;
+  if (id !== s.yt) Y.nuevo = s.id + id;
+  s.yt = id; $('yt').blur(); upd({}); video(true); panel();
+};
 $('yt').addEventListener('paste', () => setTimeout(() => $('yt').onchange({ target: $('yt') }), 0));
 $('paf').onchange = e => { if (e.target.name === 'af') afina(+e.target.value); else { S.afm = e.target.value; keep(); } };
 $('pco').onchange = e => { S.col.m = e.target.value; keep(); if (S.col.m === 'full') { panel(); plena(true); } else { $('paper').scrollLeft = 0; maqueta('paper'); } };
