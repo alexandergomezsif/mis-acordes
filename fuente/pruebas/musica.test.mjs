@@ -71,3 +71,10 @@ test('busca por título, autor y letra, sin tildes, en desorden y con un error',
   a.deepEqual(ids('cansion'), ['1']); a.deepEqual(ids('peerz'), ['1']); a.deepEqual(ids('zzzz'), []); a.equal(ids('').length, 3);
 });
 test('conserva compás y pulsos por acorde', () => { const b = { id: 'a', x: '[G]a', key: 'G' }; a.equal(M.limpia({ ...b, cp: 3, pa: 6 }).cp, 3); a.equal(M.limpia({ ...b, pa: 6 }).pa, 6); a.equal(M.limpia({ ...b, cp: 5 }).cp, undefined); });
+
+test('elige la grabación original entre los videos encontrados', () => {
+  const l = [['a'.repeat(11), 'Manuel Medrano - Bajo el Agua KARAOKE', 'Sing'], ['b'.repeat(11), 'Cómo tocar Bajo el agua - Manuel Medrano (acordes)', 'Profe'], ['c'.repeat(11), 'Bajo El Agua (cover) Manuel Medrano', 'Ana'], ['d'.repeat(11), 'Manuel Medrano - Bajo El Agua (Video Oficial)', 'Manuel Medrano'], ['e'.repeat(11), 'Bajo el Agua &amp; más, 1 hora', 'X']].map(([v, t, c]) => ({ v, t, c, s: 200 }));
+  const r = M.ordenaVideos(l, 'Bajo El Agua', 'Manuel Medrano'); a.equal(r[0].v[0], 'd'); a.ok(r[0].seguro); a.ok(!r.slice(1).some(x => x.seguro && x.p >= r[0].p));
+  a.equal(M.ordenaVideos([{ v: 'f'.repeat(11), t: 'Otra cosa', c: 'Z', s: 200 }], 'Bajo El Agua', 'Manuel Medrano')[0].seguro, false);
+  a.equal(M.ordenaVideos([{ v: 'mal', t: 'x' }], 'x', 'y').length, 0);
+});

@@ -28,6 +28,7 @@ export class Nube {
     if (!r.ok) return r;
     this.ver = 0; this.ult = null; this.guarda({ u: u.trim(), k: r.k }); this.sincroniza(); return r;
   }
+  video(t, ar) { return this.pide({ a: 'video', k: this.c.k, t, ar }); }
   toca() { if (!this.hay || !this.dentro) return; clearTimeout(this.t); this.t = setTimeout(() => this.sincroniza(), 2500); }
   async sincroniza() {
     if (!this.hay || !this.dentro) return false;

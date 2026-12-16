@@ -373,3 +373,18 @@ export const AFINA = [['Estándar', 0], ['½ tono abajo', 1], ['1 tono abajo', 2
 export const aVista = (l, s) => l.replace(/\[([^\]]+)\]/g, (q, c) => CH.test(c) ? `[${chord(c, vis(s), s.key, 'en')}]` : q);
 export const aGuardado = (l, s) => l.replace(/\[([^\]]+)\]/g, (q, c) => { const x = norm(c.trim()); return x ? `[${chord(x, -vis(s), shiftKey(s.key, vis(s)), 'en')}]` : q; });
 export const malos = l => [...l.matchAll(/\[([^\]]*)\]/g)].map(m => m[1]).filter(c => !norm(c.trim()));
+
+// Ordena los videos encontrados: primero el que más parece la grabación original de la canción.
+const RUIDO = [[/karaoke|pista|instrumental|backing/, 6], [/cover|version de|tributo|homenaje/, 4], [/tutorial|como tocar|acordes|chords|lesson|clase|guitarra facil|reaccion|reaction|analisis/, 7], [/remix|mashup|sped up|slowed|8d|nightcore|1 hora|loop/, 5], [/en vivo|live|concierto|acustic|sesion|session/, 1.5], [/letra|lyric/, .3], [/shorts?\b|#/, 2], [/playlist|mix\b|exitos|grandes|album completo|full album/, 5]];
+export function ordenaVideos(l, t, a) {
+  const pal = x => llano(x).split(/[^a-z0-9ñ]+/).filter(p => p.length > 1), T = pal(t), A = pal(a), tt = llano(t);
+  const parte = (P, x) => { const s = new Set(pal(x)); return P.length ? P.filter(p => s.has(p)).length / P.length : 0; };
+  return l.filter(x => x && /^[\w-]{11}$/.test(x.v)).map((x, i) => {
+    const n = llano(String(x.t).replace(/&#?\w+;/g, ' ')), c = llano(x.c || ''), dt = parte(T, n), da = A.length ? Math.max(parte(A, n), parte(A, c)) : 0;
+    let p = dt * 8 + da * 6 - i * .45;
+    for (const [r, k] of RUIDO) if (r.test(n) && !r.test(tt)) p -= k;
+    if (/official|oficial/.test(n)) p += 1.5; if (/vevo$| topic$/.test(c)) p += 1.5; if (A.length && parte(A, c) === 1) p += 1;
+    if (x.s && (x.s < 75 || x.s > 720)) p -= 5;
+    return { v: x.v, t: String(x.t), p, seguro: dt >= .8 && (!A.length ? false : da >= .6) && p > 8 };
+  }).sort((x, y) => y.p - x.p);
+}

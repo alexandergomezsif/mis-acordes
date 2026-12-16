@@ -22,6 +22,7 @@ function atiende(d) {
     if (!llaves(P)[String(d.k || '')]) return { e: 'llave' };
     if (d.a === 'lee') return lee(d, P);
     if (d.a === 'guarda') return guarda(d, P);
+    if (d.a === 'video') return video(d);
     if (d.a === 'sale') { const m = d.todos ? {} : llaves(P); delete m[d.k]; P.setProperty('llaves', JSON.stringify(m)); return { ok: 1 }; }
     return { e: 'error' };
   } finally { L.releaseLock(); }
@@ -86,6 +87,29 @@ function guarda(d, P) {
   P.setProperty('donde', donde); P.setProperty('v', String(v + 1)); if (donde === 'drive') limpiaScript(P, '');
   return { ok: 1, v: v + 1, d: donde, m: donde === 'script' ? por : '' };
 }
+
+// ---------- Video de cada canción ----------
+// Busca en YouTube con su servicio oficial (100 búsquedas al día). Solo devuelve videos que se pueden ver dentro de la app y en Colombia.
+function video(d) {
+  const t = String(d.t || '').trim().slice(0, 120), a = String(d.ar || '').trim().slice(0, 120); if (!t) return { e: 'error' };
+  const C = CacheService.getScriptCache(), q = (a + ' ' + t).trim(), k = 'yt_' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, q.toLowerCase(), Utilities.Charset.UTF_8)), ya = C.get(k);
+  if (ya) return { ok: 1, l: JSON.parse(ya) };
+  let l;
+  try {
+    const r = YouTube.Search.list('snippet', { q: q, type: 'video', maxResults: 10, videoEmbeddable: 'true', videoSyndicated: 'true', regionCode: 'CO', relevanceLanguage: 'es' });
+    l = (r.items || []).filter(x => x.id && x.id.videoId).map(x => ({ v: x.id.videoId, t: x.snippet.title, c: x.snippet.channelTitle }));
+    if (l.length) {
+      const m = {}; (YouTube.Videos.list('contentDetails,status', { id: l.map(x => x.v).join(',') }).items || []).forEach(x => { m[x.id] = x; });
+      l = l.filter(x => m[x.v] && m[x.v].status.embeddable !== false && sePuedeVer(m[x.v].contentDetails)).map(x => { x.s = segundos(m[x.v].contentDetails.duration); return x; });
+    }
+  } catch (x) { console.error(x); const m = String(x.message || x); return { e: /quota|cuota/i.test(m) ? 'cupo' : 'youtube', m: m.slice(0, 300) }; }
+  C.put(k, JSON.stringify(l), 21600);
+  return { ok: 1, l: l };
+}
+const segundos = t => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(t || ''); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0; };
+function sePuedeVer(c) { const r = c.regionRestriction; return !r || (r.allowed ? r.allowed.indexOf('CO') >= 0 : (r.blocked || []).indexOf('CO') < 0); }
+/** Ejecútala una vez para dar el permiso de YouTube (solo lectura). */
+function autorizar() { console.log(JSON.stringify(video({ t: 'Me Voy', ar: 'Andrés Cepeda' })).slice(0, 400)); }
 
 // ---------- Reserva: la biblioteca comprimida dentro del propio script, que no usa el espacio de Drive ----------
 const TROZO = 8000, TOPE = 230000; // Google permite 9 KB por dato y 500 KB en total; se guardan dos versiones mientras se cambia

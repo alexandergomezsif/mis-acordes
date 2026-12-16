@@ -386,7 +386,38 @@ const yManda = m => $('vmar').firstElementChild?.contentWindow?.postMessage(JSON
 const yHaz = (func, ...args) => yManda({ event: 'command', func, args });
 const yDice = (t, sale) => { $('vmsg').textContent = t; $('vmsg').hidden = !t; if (sale) { const a = document.createElement('a'); a.href = 'https://www.youtube.com/watch?v=' + Y.id; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir en YouTube'; $('vmsg').append(' ', a); } vPone(); };
 const minu = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+// ---------- El video se busca solo ----------
+// Un toque en YouTube: si la canción no tiene video, el servicio de la cuenta lo busca, se guarda con la canción y suena.
+const halla = new Map(); let bus = 0;
+async function candidatos(s) {
+  const k = s.t + '|' + s.a; if (halla.has(k)) return halla.get(k);
+  const r = await N.video(s.t, s.a); if (!r.ok) throw new Error(r.e === 'cupo' ? 'cupo' : 'servicio');
+  const l = M.ordenaVideos(r.l || [], s.t, s.a); halla.set(k, l); return l;
+}
+const pone = (s, x) => { s.yt = x.v; s.u = ahora(); Y.nuevo = x.seguro ? null : s.id + x.v; keep(); if (s.id === S.cur) { $('yt').value = 'https://youtu.be/' + x.v; $('ytGo').disabled = false; $('ytQ').hidden = false; } };
+function aMano(t) { $('video').hidden = true; $('byt').classList.remove('on'); if (!$('live').hidden) return aviso(t); if ($('pyt').hidden) panel('byt'); $('ytM').textContent = t; }
+async function buscaVideo(menos = []) {
+  const s = song(); if (!s) return;
+  if (!N.dentro || !N.c.k) return aMano('Entra a tu cuenta y el video se buscará solo.');
+  if (!navigator.onLine) return aMano('Necesitas internet para buscar el video.');
+  panel(); video(false); const n = ++bus; $('video').hidden = false; $('byt').classList.add('on'); yDice('Buscando el video de “' + s.t + '”');
+  try {
+    const l = (await candidatos(s)).filter(x => !menos.includes(x.v) && x.v !== s.yt), x = l[0];
+    if (n !== bus) return;
+    if (!x) return aMano(menos.length ? 'No encontré más videos para esta canción.' : 'No encontré el video. Revisa el título y el autor, o búscalo tú.');
+    pone(s, x); if (song()?.id === s.id && !$('v-tocar').hidden) video(true); else $('video').hidden = true;
+  } catch (e) { if (n === bus) aMano(e.message === 'cupo' ? 'Ya se usaron las búsquedas automáticas de hoy. Mañana vuelven; mientras tanto, búscalo tú.' : 'No pude buscar el video en este momento. Intenta de nuevo o búscalo tú.'); }
+}
+// Los videos ya descartados no se repiten en esta visita.
+const vistos = new Map();
+function otroVideo() { const s = song(); if (!s) return; const v = vistos.get(s.id) || []; if (s.yt) v.push(s.yt); vistos.set(s.id, v); buscaVideo(v); }
+// Al guardar una canción sin video se busca de una vez: así el botón responde al instante.
+async function adelanta(id) {
+  const s = song(id); if (s?.id !== id || s.yt || !N.dentro || !N.c.k || !navigator.onLine) return false;
+  try { const x = (await candidatos(s))[0], a = song(id); if (!x?.seguro || a?.id !== id || a.yt) return !!x; pone(a, x); return true; } catch { return false; }
+}
 function video(v) {
+  if (!v) bus++;
   const id = v && song()?.yt || null;
   $('video').hidden = !id; $('byt').classList.toggle('on', !!id);
   if (id && id === Y.id) return vPone();
@@ -404,8 +435,10 @@ addEventListener('message', e => {
   if (e.origin !== YO || !Y.id || e.source !== $('vmar').firstElementChild?.contentWindow) return;
   let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
   if (!Y.ok) { Y.ok = true; yHaz('addEventListener', 'onError'); }
+  // Si ese video no se deja ver, se prueba con el siguiente sin que la persona haga nada.
+  if (d?.event === 'onError' && [2, 100, 101, 150].includes(+d.info) && N.dentro && (Y.malos = (Y.malos || 0) + 1) < 4) return otroVideo();
   if (d?.event === 'onError') yDice([101, 150].includes(+d.info) ? 'Este video no se puede ver aquí: está restringido en tu país o fuera de YouTube. Prueba otra versión.' : [2, 100].includes(+d.info) ? 'Ese video ya no está disponible. Busca otro.' : 'YouTube no pudo reproducir este video. Prueba con otro.', true);
-  if (Number.isFinite(d?.info?.playerState)) Y.anda = [1, 3].includes(d.info.playerState);
+  if (Number.isFinite(d?.info?.playerState)) { Y.anda = [1, 3].includes(d.info.playerState); if (d.info.playerState === 1) Y.malos = 0; }
   const ti = d?.info?.videoData?.title;
   if (ti && ti !== Y.tit) { Y.tit = String(ti).slice(0, 200); vConfirma(); }
   const t = d?.info?.currentTime;
@@ -514,7 +547,7 @@ function guarda() {
   if (ed && song(ed)?.id === ed) { Object.assign(song(ed), { t: t || 'Sin título', a, x: r.x, key: $('akey').value, u: ahora() }, vid ? { yt: vid } : {}); S.cur = ed; }
   else S.cur = crea(r, t, a, $('akey').value, origen, vid).id;
   const solo = !song().yt; keep(); nueva(); go('tocar');
-  if (solo) aviso('Esta canción llegó sin video.', 'Buscarlo en YouTube', () => $('ytB').click());
+  if (solo) adelanta(S.cur);
 }
 
 // ---------- En vivo ----------
@@ -761,7 +794,7 @@ function route() {
   // Una edición abierta sin cambios no se queda ocupando Agregar.
   if (v !== 'agregar' && ed) { const s = song(ed); if (s?.x === $('ax').value && s.t === $('at').value && s.a === $('aa').value) nueva(); }
   lado(v);
-  if (v !== 'tocar') { if (AF.on) mic(); halt(); corrige(false); if (document.body.classList.contains('plena')) plena(false); video(false); $('tools').classList.remove('open'); }
+  if (v !== 'tocar') { if (AF.on) mic(); halt(); corrige(false); if (document.body.classList.contains('plena')) plena(false); video(false); panel(); $('tools').classList.remove('open'); }
   V[v]();
 }
 addEventListener('hashchange', route);
@@ -780,7 +813,7 @@ const ON = {
   setRen: () => { const n = prompt('Nuevo nombre', set().name)?.trim(); if (n) tocaSet(r => r.name = n.slice(0, 80)); },
   setDel: () => { const r = set(); if (confirm(`¿Borrar el repertorio "${r.name}"? Las canciones se conservan.`)) { S.del[r.id] = ahora(); S.sets = S.sets.filter(s => s !== r); sano(); keep(); list(); } },
   dn: () => tono(-1), up: () => tono(1), ld: () => tono(-1), lu: () => tono(1), vm: () => ponVel(vel() - 1), vp: () => ponVel(vel() + 1), lvm: () => ponVel(vel() - 1), lvp: () => ponVel(vel() + 1),
-  tr: () => panel('tr'), byt: () => { if (!$('pyt').hidden || !song().yt) panel('byt'); else { panel(); video($('video').hidden); } }, baf: () => panel('baf'), bco: () => panel('bco'), bim: () => panel('bim'),
+  tr: () => panel('tr'), byt: () => { if (!$('pyt').hidden) panel('byt'); else if (!song().yt) buscaVideo(); else { panel(); video($('video').hidden); } }, votr: () => otroVideo(), votr2: () => otroVideo(), ytAu: () => buscaVideo(), baf: () => panel('baf'), bco: () => panel('bco'), bim: () => panel('bim'),
   bdg: () => { const s = song(), c = M.chordsOf(s.x)[0]; digitacion(c ? M.chord(c, M.vis(s), s.key, 'en') : 'C'); }, doir: () => rasgueo(M.suena(M.elegida(digC, S.dig) || [])), igo: imprime,
   chm: () => pct('h', -5), chp: () => pct('h', 5), cwm: () => pct('w', -5), cwp: () => pct('w', 5), plx: () => plena(false), pla: () => pasaCol('paper', -1), plb: () => pasaCol('paper', 1), plr: () => rueda('paper', 'scr', !rolls.paper),
   bed: () => corrige(!corr), cfin: () => corrige(false), undo: () => { const h = previo.get(song().id); if (h?.length) { upd({ x: h.pop() }); corrige(true); } }, ctodo: () => { corrige(false); $('edit').click(); },
