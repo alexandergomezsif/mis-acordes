@@ -16,10 +16,16 @@ function aviso(t, accion, f) {
   if (accion) { const b = document.createElement('button'); b.textContent = accion; b.className = 'main'; b.onclick = () => { a.hidden = true; f(); }; a.append(b); }
   avT = setTimeout(() => a.hidden = true, accion ? 20000 : 4500);
 }
-let fila = Promise.resolve(), mal = false;
+let fila = Promise.resolve(), mal = false, leido = false;
+// Lo guardado se lee antes de escribir: si la primera lectura falló, aquí se une y no se pierde nada.
+async function carga() {
+  const o = await D.leer('kv', 'estado'); leido = true;
+  if (!o) return;
+  const b = M.limpiaBib(o), yo = document.documentElement.dataset.listo ? M.limpiaBib(S) : null;
+  S = { ...S, ...o, ...(b && yo ? M.une(b, yo) : b || {}) }; if (S.col.m === 'full') S.col.m = 'normal';
+}
 function keep() {
-  const c = structuredClone(S);
-  fila = fila.then(() => D.guardar('kv', 'estado', c)).then(() => { mal = false; }, () => { if (!mal) aviso('No se pudo guardar en este equipo. Haz un respaldo antes de cerrar.'); mal = true; });
+  fila = fila.then(async () => { if (!leido) { await carga(); sano(); } await D.guardar('kv', 'estado', structuredClone(S)); }).then(() => { mal = false; }, () => { if (!mal) aviso('No se pudo guardar en este equipo. Haz un respaldo antes de cerrar.'); mal = true; });
 }
 const song = (id = S.cur) => S.songs.find(s => s.id === id) || S.songs[0];
 const set = () => S.sets.find(s => s.id === S.set) || S.sets[0];
@@ -595,7 +601,7 @@ function equipos() {
   const app = location.href.split('#')[0];
   $('bm').href = `javascript:${encodeURIComponent(`(()=>{const c=document.querySelector('pre[data-chord-content]'),k=/Ton[oa]m?:\\s*([A-G][#b]?m?)/.exec((document.querySelector('[data-chord-config]')||{}).textContent||'');const s=c?(k?'{key: '+k[1]+'}\\n':'')+c.innerText:String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(p=>p.innerText).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}const y=document.querySelector('iframe[src*="youtube"]'),H=(y?y.src:'')+' '+document.documentElement.innerHTML,v=[/youtube(?:-nocookie)?\\.com\\/embed\\/([\\w-]{11})/,/"(?:youtube_?id|videoId|yt_?id)"\\s*:\\s*"([\\w-]{11})"/i,/(?:ytimg\\.com|img\\.youtube\\.com)\\/vi(?:_webp)?\\/([\\w-]{11})\\//].map(r=>r.exec(H)).find(Boolean);open(${JSON.stringify(app)}+'#importar='+encodeURIComponent(JSON.stringify({x:s.slice(0,40000),t:document.title,v:v?v[1]:'',w:location.href})))})()`)}`;
   const lista = !!navigator.serviceWorker?.controller;
-  $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !('serviceWorker' in navigator) ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
+  $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !navigator.serviceWorker ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
 }
 async function respaldo() {
   const f = new Date(), n = `mis-acordes-${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}.json`, b = new Blob([JSON.stringify({ app: 'mis-acordes', v: 1, ...bib() }, null, 1)], { type: 'application/json' });
@@ -723,12 +729,11 @@ addEventListener('beforeunload', e => { if (sala?.host) e.preventDefault(); });
 // ---------- Arranque ----------
 const LOCAL = location.protocol === 'file:';
 (async () => {
-try {
-  const o = await D.leer('kv', 'estado');
-  if (o) { const b = M.limpiaBib(o); S = { ...S, ...o, ...(b || {}) }; if (S.col.m === 'full') S.col.m = 'normal'; }
-} catch { aviso('Este navegador no permite guardar. Revisa que no estés en una ventana privada.'); }
+viste();
+for (let i = 0; i < 2 && !leido; i++) try { await carga(); } catch { }
+if (!leido) aviso('Este navegador no deja leer tus canciones guardadas. Revisa que no estés en una pestaña privada y vuelve a intentar.', 'Reintentar', () => location.reload());
 sano(); pane('acordes'); nueva(); route();
 navigator.storage?.persist?.().catch(() => { });
-if (!LOCAL && 'serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => { }); })).catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva.', 'Actualizar', () => location.reload()); if (!$('v-equipos').hidden) equipos(); }); }
+if (!LOCAL && navigator.serviceWorker) { navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => { }); })).catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva.', 'Actualizar', () => location.reload()); if (!$('v-equipos').hidden) equipos(); }); }
 viste(); document.documentElement.dataset.listo = '1';
 })();
