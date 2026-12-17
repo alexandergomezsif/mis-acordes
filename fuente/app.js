@@ -55,6 +55,8 @@ const song = (id = S.cur) => S.songs.find(s => s.id === id) || S.songs[0];
 const set = () => S.sets.find(s => s.id === S.set) || S.sets[0];
 // Siempre queda al menos un repertorio y la canción actual existe.
 function sano() {
+  // Ultimate Guitar en español llegaba como “Canción por Autor” en el título y sin autor.
+  for (const s of S.songs) { const m = !s.a && /ultimate-guitar/.test(s.src || '') && /^(.+?)\s+por\s+(.+)$/i.exec(s.t); if (m) { s.t = m[1]; s.a = m[2]; s.u = ahora(); } }
   if (!S.sets.length) S.sets.push({ id: nid(), name: 'Mi repertorio', ids: [], u: ahora() });
   if (!S.sets.some(s => s.id === S.set)) S.set = S.sets[0].id;
   if (!S.songs.some(s => s.id === S.cur)) S.cur = S.songs[0]?.id || '';
@@ -414,7 +416,16 @@ function otroVideo() { const s = song(); if (!s) return; const v = vistos.get(s.
 // Al guardar una canción sin video se busca de una vez: así el botón responde al instante.
 async function adelanta(id) {
   const s = song(id); if (s?.id !== id || s.yt || !N.dentro || !N.c.k || !navigator.onLine) return false;
-  try { const x = (await candidatos(s))[0], a = song(id); if (!x?.seguro || a?.id !== id || a.yt) return !!x; pone(a, x); return true; } catch { return false; }
+  try { const x = (await candidatos(s))[0], a = song(id); if (x?.seguro && a?.id === id && !a.yt) pone(a, x); return true; } catch { return false; }
+}
+// Canciones que ya estaban guardadas sin video: se buscan una por una al abrir la app, sin gastar dos veces la misma búsqueda.
+const BUSQ = 'mis-acordes-busque', busque = () => { try { return JSON.parse(localStorage.getItem(BUSQ)) || {}; } catch { return {}; } };
+const yaBusque = id => { try { localStorage.setItem(BUSQ, JSON.stringify({ ...busque(), [id]: ahora() })); } catch { } };
+let llenando = false;
+async function rellena() {
+  if (llenando || !leido) return; llenando = true;
+  const antes = busque(), falta = S.songs.filter(s => !s.yt && s.a && s.id !== 'muestra' && !(antes[s.id] > ahora() - 2592e6)).map(s => s.id).slice(0, 25);
+  for (const id of falta) { if (corr || document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 5000)); if (song(id)?.yt) continue; if (!await adelanta(id)) return; yaBusque(id); }
 }
 function video(v) {
   if (!v) bus++;
@@ -449,7 +460,7 @@ addEventListener('message', e => {
 function vabT() { $('vabT').textContent = Y.a == null ? 'Marca dónde empieza y dónde termina.' : Y.b == null ? `Desde ${minu(Y.a)}. Marca el final.` : `Repite de ${minu(Y.a)} a ${minu(Y.b)}`; $('vB').disabled = Y.a == null; $('vC').disabled = Y.a == null; $('vrep').classList.toggle('on', Y.b != null); }
 // Un video recién puesto pregunta si corresponde a la canción, con el título que entrega YouTube.
 function vConfirma() { const s = song(), v = !!Y.id && Y.nuevo === s?.id + Y.id; $('vcon').hidden = !v; if (v) $('vtit').textContent = (Y.tit ? `Video: “${Y.tit}”. ` : '') + `¿Es el de “${s.t}”?`; vPone(); }
-function quitaVideo() { const s = song(); if (!s?.yt) return; delete s.yt; Y.nuevo = null; video(false); upd({}); aviso('Video quitado de esta canción.'); if (!$('live').hidden) return; if ($('pyt').hidden) panel('byt'); $('yt').value = ''; }
+function quitaVideo() { const s = song(); if (!s?.yt) return; yaBusque(s.id); delete s.yt; Y.nuevo = null; video(false); upd({}); aviso('Video quitado de esta canción.'); if (!$('live').hidden) return; if ($('pyt').hidden) panel('byt'); $('yt').value = ''; }
 function vPanel(k) { for (const [b, p] of [['vrep', 'vab'], ['vaju', 'vop']]) { const v = k === b && $(p).hidden; $(p).hidden = !v; $(b).setAttribute('aria-expanded', v); } vPone(); }
 // Ventana flotante o fija sobre la canción. El iframe nunca cambia de sitio en la página: moverlo reiniciaría el video.
 function vPone() {
@@ -678,6 +689,7 @@ const GUARDA = window.MIS_ACORDES?.guarda ?? 'https://script.google.com/macros/s
 const hora = t => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
 let nuEst = 'va';
 function pintaNube(k, e) {
+  if (k === 'ok') setTimeout(rellena, 1500);
   if (k) nuEst = k;
   const si = N.dentro, c = N.c, a = !si || nuEst === 'vence', T = { va: 'Guardando.', ok: 'Todo guardado' + (c.cuando ? ` (${hora(c.cuando)})` : '') + (c.d === 'script' ? '. Drive no aceptó el archivo, así que quedaron en la reserva de tu cuenta. Cuando haya espacio pasan solas a la carpeta Mis Acordes.' : ', en la carpeta Mis Acordes de tu Drive.'), sin: 'Sin internet. Se guardará cuando vuelva la conexión.', vence: 'Hay que entrar de nuevo. Tus cambios siguen en este navegador.', mal: `No se pudo guardar: ${e || 'sin respuesta'}. Vuelvo a intentar en dos minutos.` };
   $('nuL').hidden = $('nuE').parentNode.hidden = $('nuB').hidden = !N.hay; $('nuD').hidden = !si;
@@ -840,7 +852,7 @@ const ON = {
   ytPe: async () => { try { $('yt').value = await navigator.clipboard.readText(); $('yt').dispatchEvent(new Event('change')); } catch { $('yt').focus(); aviso('Mantén pulsado el cuadro y elige Pegar.'); } },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
-  nuE: abreEntrar, nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : abreEntrar(), nuA: saleTodos, nuS: () => N.sincroniza(), nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
+  nuE: abreEntrar, nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : abreEntrar(), nuA: saleTodos, nuS: () => { N.fuerza = true; N.sincroniza(); }, nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
   syNew: syHost, syGo: syJoin, bkOut: respaldo, buGo: () => { const u = $('bu').value.trim(); if (u && !/^https:\/\/[^\s]+$/.test(u)) return aviso('La dirección debe empezar por https://'); S.bus = u; S.clave = $('bc').value; hallado.clear(); keep(); aviso(u ? 'Buscador guardado.' : 'Buscador desactivado.'); }
 };
 for (const i in ON) $(i).onclick = ON[i];

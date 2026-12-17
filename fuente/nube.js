@@ -43,15 +43,17 @@ export class Nube {
     return r;
   }
   async vuelve() {
+    // Si quedó en la reserva porque Drive estaba lleno, se vuelve a ofrecer a Drive al abrir la app y con “Guardar ahora”.
+    const empuja = this.c.d === 'script' && this.fuerza !== false; this.fuerza = false;
     for (let i = 0; i < 4; i++) {
       const r = await this.pide({ a: 'lee', k: this.c.k, v: this.ver });
       if (!r.ok) throw new Error('el script está ocupado');
       const antes = this.d.limpia(this.d.bib());
-      if (r.igual && canon(antes) === this.ult) return;
+      if (r.igual && canon(antes) === this.ult && !empuja) return;
       const nube = r.igual ? null : this.d.limpia(r.b), todo = nube ? this.d.une(nube, antes) : antes, txt = canon(todo);
       if (txt !== canon(antes)) this.d.aplica(todo);
       if (r.d) this.guarda({ d: r.d });
-      if (nube && txt === canon(nube)) { this.ver = r.v; this.ult = txt; return; }
+      if (nube && txt === canon(nube) && !empuja) { this.ver = r.v; this.ult = txt; return; }
       const w = await this.pide({ a: 'guarda', k: this.c.k, v: r.v, b: todo });
       if (w.ok) { this.guarda({ d: w.d || 'drive' }); this.ver = w.v; this.ult = txt; return; }
       if (w.e !== 'cambio') throw new Error(w.m || 'el servicio no aceptó los datos');
