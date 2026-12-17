@@ -71,14 +71,33 @@ async function pantalla(v) { quiereLuz = v; try { if (v && !luz) { luz = await n
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && quiereLuz) pantalla(true); });
 
 // ---------- Canciones ----------
+const BASURA = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10 11v5M14 11v5"/></svg>';
+// Borra de la biblioteca (y por tanto de la cuenta y de los demás equipos). Se puede deshacer mientras el aviso está a la vista.
+function borraCancion(id) {
+  const s = S.songs.find(x => x.id === id); if (!s) return;
+  const en = S.sets.filter(x => x.ids.includes(id)).map(x => [x.id, x.ids.indexOf(id)]), era = S.cur; let vuelve = false;
+  if (S.cur === id) video(false);
+  S.del[id] = ahora(); S.songs = S.songs.filter(x => x !== s);
+  for (const x of S.sets) if (x.ids.includes(id)) { x.ids = x.ids.filter(i => i !== id); x.u = ahora(); }
+  if (sala?.host && sala.id === id) cierra();
+  sano(); keep();
+  aviso(`Borraste “${s.t}”.`, 'Deshacer', () => {
+    vuelve = true; delete S.del[id]; s.u = Math.max(ahora(), s.u + 1); S.songs = [...S.songs.filter(x => x.id !== id), s];
+    for (const [k, i] of en) { const x = S.sets.find(z => z.id === k); if (x && !x.ids.includes(id)) { x.ids.splice(i, 0, id); x.u = ahora(); } }
+    if (era === id) S.cur = id; sano(); keep(); list();
+  });
+  setTimeout(() => { if (!vuelve && !S.songs.some(x => x.id === id)) D.borrar('audio', id).catch(() => { }); }, 21000);
+}
+// El logo lleva al inicio: la lista completa de canciones, sin búsqueda y desde arriba.
+function inicio() { $('find').value = ''; go('canciones'); list(); menu(); $('v-canciones').scrollTop = 0; }
 function list() {
   const q = $('find').value.trim(), R = set(), h = M.busca(S.songs, q), az = (x, y) => x.s.t.localeCompare(y.s.t, 'es');
   if (!q) h.sort(S.ord === 't' ? az : S.ord === 'a' ? (x, y) => (x.s.a || '\uffff').localeCompare(y.s.a || '\uffff', 'es') || az(x, y) : (x, y) => (S.ult[y.s.id] || 0) - (S.ult[x.s.id] || 0) || y.s.u - x.s.u);
-  $('list').innerHTML = h.map(({ s, l }) => { const e = R.ids.includes(s.id); return `<div class="song"><b>${esc(M.keyName(M.shiftKey(s.key, s.n || 0), modoK()))}</b><button class="open" data-open="${esc(s.id)}">${esc(s.t)}<small>${esc(l ? (s.a ? s.a + ': ' : '') + '“' + l + '”' : s.a)}</small></button><button data-set="${esc(s.id)}" class="${e ? 'on' : ''}" aria-pressed="${e}">${e ? 'En repertorio' : 'Añadir'}</button></div>`; }).join('') || `<p class="nada">${q ? 'No está en tu biblioteca. Búscala en internet aquí abajo.' : 'Tu biblioteca está vacía. Busca tu primera canción.'}</p>`;
+  $('list').innerHTML = h.map(({ s, l }) => { const e = R.ids.includes(s.id); return `<div class="song"><b>${esc(M.keyName(M.shiftKey(s.key, s.n || 0), modoK()))}</b><button class="open" data-open="${esc(s.id)}">${esc(s.t)}<small>${esc(l ? (s.a ? s.a + ': ' : '') + '“' + l + '”' : s.a)}</small></button><button data-set="${esc(s.id)}" class="${e ? 'on' : ''}" aria-pressed="${e}">${e ? 'En repertorio' : 'Añadir'}</button><button class="tira" data-borra="${esc(s.id)}" aria-label="Borrar ${esc(s.t)}" title="Borrar canción">${BASURA}</button></div>`; }).join('') || `<p class="nada">${q ? 'No está en tu biblioteca. Búscala en internet aquí abajo.' : 'Tu biblioteca está vacía. Busca tu primera canción.'}</p>`;
   $('ord').hidden = !!q || S.songs.length < 2; document.querySelectorAll('[data-ord]').forEach(b => { const v = b.dataset.ord === S.ord; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
-  $('recs').hidden = !!q || !S.rec.length; $('recs').innerHTML = S.rec.map(x => `<button data-rec="${esc(x)}">${esc(x)}</button>`).join('');
+  $('recs').hidden = !!q || !S.rec.length; $('recs').innerHTML = S.rec.map(x => `<button data-rec="${esc(x)}">${esc(x)}</button>`).join('') + '<button data-olvida="1">Borrar búsquedas</button>';
   opts($('setSel'), S.sets.map(s => [s.id, s.name]), R.id);
-  $('set').innerHTML = R.ids.map((id, i) => `<li><button class="open" data-open="${esc(id)}">${esc(song(id)?.t)}</button><button data-upp="${i}" aria-label="Subir ${esc(song(id)?.t)}" ${i ? '' : 'disabled'}>↑</button><button data-dwn="${i}" aria-label="Bajar ${esc(song(id)?.t)}" ${i < R.ids.length - 1 ? '' : 'disabled'}>↓</button></li>`).join('') || '<li class="note">Añade canciones desde la lista.</li>';
+  $('set').innerHTML = R.ids.map((id, i) => `<li><button class="open" data-open="${esc(id)}">${esc(song(id)?.t)}</button><button data-upp="${i}" aria-label="Subir ${esc(song(id)?.t)}" ${i ? '' : 'disabled'}>↑</button><button data-dwn="${i}" aria-label="Bajar ${esc(song(id)?.t)}" ${i < R.ids.length - 1 ? '' : 'disabled'}>↓</button><button data-saca="${esc(id)}" aria-label="Quitar ${esc(song(id)?.t)} del repertorio" title="Quitar del repertorio">×</button></li>`).join('') || '<li class="note">Añade canciones desde la lista.</li>';
   $('goLive').disabled = !R.ids.length;
 }
 
@@ -834,7 +853,7 @@ const ON = {
   capoGo: () => upd({ capo: M.bestCapo(song()) }), vGo: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), mic,
   tap: () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2000) taps = []; taps = [...taps.slice(-7), t]; if (taps.length > 2) upd({ bpm: Math.max(40, Math.min(220, Math.round(60000 * (taps.length - 1) / (t - taps[0])))) }); },
   edit: () => { const s = song(); if (!ed && $('ax').value.trim() && !confirm('Tienes una canción sin guardar en Agregar. ¿Descartarla?')) return; nueva(s.t, s.a, s.x); ed = s.id; $('addT').textContent = 'Editar canción'; go('agregar'); }, noed: () => { nueva(); go('tocar'); },
-  bye: () => { const s = song(); if (!confirm(`¿Borrar "${s.t}"? También se quita de los repertorios.`)) return; S.del[s.id] = ahora(); S.songs = S.songs.filter(x => x !== s); S.sets.forEach(r => { if (r.ids.includes(s.id)) { r.ids = r.ids.filter(i => i !== s.id); r.u = ahora(); } }); D.borrar('audio', s.id).catch(() => { }); if (sala?.host && sala.id === s.id) cierra(); sano(); keep(); go('canciones'); },
+  bye: () => { borraCancion(song().id); go('canciones'); },
   save: guarda, clr: () => nueva(), paste: async () => { try {
     let h = '', t = '';
     if (navigator.clipboard.read) for (const i of await navigator.clipboard.read()) { if (i.types.includes('text/html')) h = await (await i.getType('text/html')).text(); if (i.types.includes('text/plain')) t = await (await i.getType('text/plain')).text(); }
@@ -850,6 +869,7 @@ const ON = {
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lmet: () => E.set('click', !E.click), lx: () => { rueda('lp', 'lroll', false); if (E.click) E.set('click', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
   ytPe: async () => { try { $('yt').value = await navigator.clipboard.readText(); $('yt').dispatchEvent(new Event('change')); } catch { $('yt').focus(); aviso('Mantén pulsado el cuadro y elige Pegar.'); } },
+  casa: inicio,
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
   nuE: abreEntrar, nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : abreEntrar(), nuA: saleTodos, nuS: () => { N.fuerza = true; N.sincroniza(); }, nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
@@ -864,6 +884,9 @@ document.addEventListener('click', e => {
   if (d.open) { S.cur = d.open; keep(); go('tocar'); }
   if (d.renueva) renueva(d.renueva);
   if (d.ord) { S.ord = d.ord; keep(); list(); } if (d.rec) { $('find').value = d.rec; list(); menu(); buscar(); }
+  if (d.casa) inicio();
+  if (d.borra) { borraCancion(d.borra); list(); } if (d.olvida) { S.rec = []; keep(); list(); }
+  if (d.saca) tocaSet(r => r.ids = r.ids.filter(x => x !== d.saca));
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
   for (const [k, q] of [['upp', -1], ['dwn', 1]]) if (d[k]) tocaSet(r => { const i = +d[k]; [r.ids[i], r.ids[i + q]] = [r.ids[i + q], r.ids[i]]; });
   if (d.tono) tono(+d.tono); if (d.p) pane(d.p); if (d.fondo || d.tinte) { if (d.fondo) S.fondo = d.fondo; else S.tinte = d.tinte; keep(); viste(); } if (d.tn) ref(+d.tn); if (d.dia) digitacion(d.dia); if (d.cierra) $(d.cierra).close();
