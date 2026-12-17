@@ -388,3 +388,6 @@ export function ordenaVideos(l, t, a) {
     return { v: x.v, t: String(x.t), p, seguro: dt >= .8 && (!A.length ? false : da >= .6) && p > 8 };
   }).sort((x, y) => y.p - x.p);
 }
+
+// Sube o baja medio a medio tono todos los acordes escritos en el texto guardado.
+export const mueveAcordes = (x, d, key) => x.replace(/\[([^\]]+)\]/g, (q, c) => CH.test(c) ? `[${chord(c, d, key, 'en')}]` : q);

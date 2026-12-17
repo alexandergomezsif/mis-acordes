@@ -322,7 +322,14 @@ $('dl').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return;
 
 // ---------- Corregir ----------
 let corr = false, linR = 0; const previo = new Map();
-function corrige(v) { corr = v; $('cbar').hidden = !v; $('bed').classList.toggle('on', v); $('sheet').classList.toggle('corr', v); if (v) halt(); $('undo').disabled = !previo.get(song()?.id)?.length; }
+// Los acordes escritos son posiciones con cejilla: se ven igual y sube el tono real, que es como suena la canción.
+function fijaCejilla(c) {
+  const s = song(), d = c - (s.capo || 0); if (!d) return;
+  const h = previo.get(s.id) || []; h.push({ x: s.x, key: s.key, capo: s.capo || 0 }); previo.set(s.id, h);
+  upd({ x: M.mueveAcordes(s.x, d, s.key), key: M.shiftKey(s.key, d), capo: c }); corrige(true);
+  aviso(c ? `Cejilla en el traste ${c}. Los acordes quedan iguales y suena en ${M.keyName(M.shiftKey(song().key, song().n || 0), modoK())}.` : 'Sin cejilla. Los acordes quedan iguales.');
+}
+function corrige(v) { if (v) opts($('ccap'), CAPOS, song()?.capo || 0); corr = v; $('cbar').hidden = !v; $('bed').classList.toggle('on', v); $('sheet').classList.toggle('corr', v); if (v) halt(); $('undo').disabled = !previo.get(song()?.id)?.length; }
 function abreLinea(i) {
   const s = song(), l = s.x.split('\n')[i]; if (l == null) return;
   linR = i; const t = l[0] === '#'; $('lti').textContent = t ? 'Nombre de la sección' : 'Corregir línea'; $('ltx').value = t ? l.slice(1).trim() : M.aVista(l, s); $('lay').hidden = t; vistaLinea(); $('lin').dataset.t = t ? 1 : ''; $('lin').showModal(); $('ltx').focus();
@@ -566,7 +573,7 @@ function nueva(t = '', a = '', x = '', src = null, v = null) { ed = null; origen
 function crea(r, t, a, key, src, yt) {
   const s = { id: nid(), t: t || r.meta.t || 'Sin título', a: a || r.meta.a || '', x: r.x, key, bpm: r.meta.bpm || 90, lo: 50, hi: 64, n: 0, capo: 0, u: ahora() };
   // Si la página indica cejilla, los acordes escritos son posiciones: se guardan en el tono real y se muestran igual.
-  if (r.meta.capo) { const c = r.meta.capo; s.x = s.x.replace(/\[([^\]]+)\]/g, (q, x) => M.CH.test(x) ? `[${M.chord(x, c, key, 'en')}]` : q); s.key = M.shiftKey(key, c); s.capo = c; }
+  if (r.meta.capo) { const c = r.meta.capo; s.x = M.mueveAcordes(s.x, c, key); s.key = M.shiftKey(key, c); s.capo = c; }
   if (src) s.src = src;
   if (yt) s.yt = yt;
   const l = M.limpia(s); S.songs.push(l); return l;
@@ -847,7 +854,7 @@ const ON = {
   tr: () => panel('tr'), byt: () => { if (!$('pyt').hidden) panel('byt'); else if (!song().yt) buscaVideo(); else { panel(); video($('video').hidden); } }, votr: () => otroVideo(), votr2: () => otroVideo(), ytAu: () => buscaVideo(), baf: () => panel('baf'), bco: () => panel('bco'), bim: () => panel('bim'),
   bdg: () => { const s = song(), c = M.chordsOf(s.x)[0]; digitacion(c ? M.chord(c, M.vis(s), s.key, 'en') : 'C'); }, doir: () => rasgueo(M.suena(M.elegida(digC, S.dig) || [])), igo: imprime,
   chm: () => pct('h', -5), chp: () => pct('h', 5), cwm: () => pct('w', -5), cwp: () => pct('w', 5), plx: () => plena(false), pla: () => pasaCol('paper', -1), plb: () => pasaCol('paper', 1), plr: () => rueda('paper', 'scr', !rolls.paper),
-  bed: () => corrige(!corr), cfin: () => corrige(false), undo: () => { const h = previo.get(song().id); if (h?.length) { upd({ x: h.pop() }); corrige(true); } }, ctodo: () => { corrige(false); $('edit').click(); },
+  bed: () => corrige(!corr), cfin: () => corrige(false), undo: () => { const h = previo.get(song().id); if (h?.length) { const a = h.pop(); upd(typeof a === 'string' ? { x: a } : a); corrige(true); } }, ctodo: () => { corrige(false); $('edit').click(); },
   lok: guardaLinea, lbo: () => { $('lin').close(); cambiaX(l => l.splice(linR, 1)); }, lmas: () => { $('lin').close(); cambiaX(l => l.splice(linR + 1, 0, 'Nueva línea')); abreLinea(linR + 1); },
   talta: () => tono(-2), tbaja: () => tono(2), scr: () => rueda('paper', 'scr', !rolls.paper), bas: () => { if (P.playing) P.stop(); E.set('base', !E.base); }, met: () => E.set('click', !E.click), liv: () => enVivo(song().id), toolBtn: () => $('tools').classList.add('open'), riel: () => { S.riel = !S.riel; keep(); lado(); }, ir: buscar, bte: () => panel('bte'), tm: () => ponBpm(song().bpm - 1), tp: () => ponBpm(song().bpm + 1), vte: velTempo, toolX: () => $('tools').classList.remove('open'),
   capoGo: () => upd({ capo: M.bestCapo(song()) }), vGo: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), mic,
@@ -911,6 +918,7 @@ $('menu').addEventListener('click', e => { const g = e.target.closest('.goo a.gs
 $('ax').addEventListener('paste', e => { const c = e.clipboardData; if (c && (pegaHtml(c.getData('text/plain')) || (!$('ax').value.trim() && pegaHtml(c.getData('text/html'))))) e.preventDefault(); });
 $('at').oninput = $('aa').oninput = prev; $('ax').oninput = () => { manual = false; prev(); }; $('akey').onchange = () => { manual = true; prev(); };
 $('files').onchange = async e => { const f = [...e.target.files]; if (!f.length) return; let n = 0; for (const x of f) { const r = M.parse(await x.text()); if (r.x) { S.cur = crea(r, r.meta.t || x.name.replace(/\.\w+$/, ''), '', KOK(r.meta.key) ? r.meta.key : M.guess(r.x)).id; n++; } } e.target.value = ''; keep(); aviso(`${n} ${n === 1 ? 'canción agregada' : 'canciones agregadas'}.`); go('canciones'); };
+$('ccap').onchange = e => fijaCejilla(+e.target.value);
 const num = (i, k) => $(i).onchange = e => upd({ [k]: +e.target.value }); num('capo', 'capo'); for (const [i, k] of [['slo', 'lo'], ['shi', 'hi']]) $(i).onchange = e => upd({ [k]: +e.target.value, rg: 1 });
 $('bpm').oninput = e => { song().bpm = +e.target.value; pintaTempo(); }; $('bpm').onchange = e => ponBpm(+e.target.value);
 $('cp').onchange = e => { upd({ cp: +e.target.value, pa: undefined }); E.beat = 0; }; $('pac').onchange = e => upd({ pa: +e.target.value }); $('cta').onchange = e => { S.cuenta = e.target.checked; keep(); };
