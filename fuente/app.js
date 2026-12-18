@@ -3,6 +3,7 @@ import { ctx, ref, rasgueo, Motor, Afinador, Pista } from './audio.js';
 import * as D from './datos.js';
 import { codigo, normaliza, Anfitrion, Invitado } from './conexion.js';
 import qrcode from './vendor/qrcode.js';
+import { GUIA, BOTONES, DUDAS } from './ayuda.js';
 import { Nube } from './nube.js';
 
 const $ = i => document.getElementById(i), { esc } = M;
@@ -98,7 +99,7 @@ function list() {
   $('recs').hidden = !!q || !S.rec.length; $('recs').innerHTML = S.rec.map(x => `<button data-rec="${esc(x)}">${esc(x)}</button>`).join('') + '<button data-olvida="1">Borrar búsquedas</button>';
   opts($('setSel'), S.sets.map(s => [s.id, s.name]), R.id);
   $('set').innerHTML = R.ids.map((id, i) => `<li><button class="open" data-open="${esc(id)}">${esc(song(id)?.t)}</button><button data-upp="${i}" aria-label="Subir ${esc(song(id)?.t)}" ${i ? '' : 'disabled'}>↑</button><button data-dwn="${i}" aria-label="Bajar ${esc(song(id)?.t)}" ${i < R.ids.length - 1 ? '' : 'disabled'}>↓</button><button data-saca="${esc(id)}" aria-label="Quitar ${esc(song(id)?.t)} del repertorio" title="Quitar del repertorio">×</button></li>`).join('') || '<li class="note">Añade canciones desde la lista.</li>';
-  $('goLive').disabled = !R.ids.length;
+  $('goLive').disabled = !R.ids.length; bienvenida();
 }
 
 // ---------- Búsqueda en las páginas de acordes ----------
@@ -784,6 +785,36 @@ function equipos() {
   const lista = !!navigator.serviceWorker?.controller;
   $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !navigator.serviceWorker ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
 }
+// ---------- Ayuda ----------
+let ayN = 0;
+const ayLeida = () => { try { return localStorage.getItem('mis-acordes-ayuda'); } catch { return '1'; } };
+function ayVista() { try { localStorage.setItem('mis-acordes-ayuda', '1'); } catch { } $('bienv').hidden = true; }
+function bienvenida() { $('bienv').hidden = !!ayLeida() || !!N?.dentro || S.songs.some(s => s.id !== 'muestra'); }
+function ayTab(t) {
+  for (const [k, i] of [['pasos', 'ayPasos'], ['botones', 'ayBotones'], ['dudas', 'ayDudas']]) $(i).hidden = k !== t;
+  document.querySelectorAll('[data-ay]').forEach(b => { b.classList.toggle('on', b.dataset.ay === t); b.setAttribute('aria-pressed', b.dataset.ay === t); }); $('ayuda').scrollTop = 0;
+}
+function ayPaso(n) {
+  ayN = Math.max(0, Math.min(GUIA.length - 1, n)); const p = GUIA[ayN];
+  $('ayI').src = `ayuda/${ayN + 1}.webp`; $('ayI').alt = 'Pantalla de la app: ' + p.t; $('ayC').textContent = `Paso ${ayN + 1} de ${GUIA.length}`; $('ayH').textContent = p.t;
+  $('ayL').innerHTML = p.l.map(x => `<li><span>${x}</span></li>`).join(''); $('ayO').innerHTML = p.n;
+  $('ayA').disabled = !ayN; $('ayS').textContent = ayN < GUIA.length - 1 ? 'Siguiente' : 'Terminar';
+  $('ayD').innerHTML = GUIA.map((x, i) => `<button data-paso="${i}" class="${i === ayN ? 'on' : ''}" aria-label="Paso ${i + 1}: ${x.t}"></button>`).join(''); $('ayuda').scrollTop = 0;
+  if (GUIA[ayN + 1]) new Image().src = `ayuda/${ayN + 2}.webp`;
+}
+function ayuda(t) {
+  if (!$('ayB').firstChild) {
+    $('ayB').innerHTML = BOTONES.map(([i, n, x]) => `<button data-ver="${i}">${$(i).querySelector('svg')?.outerHTML || '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>'}<span><b>${n}</b><small>${x}</small></span></button>`).join('');
+    $('ayDudas').innerHTML = DUDAS.map(([q, x]) => `<details><summary>${q}</summary><p>${x}</p></details>`).join('');
+  }
+  ayVista(); ayPaso(t ? 0 : ayN); ayTab(t || ($('v-tocar').hidden ? 'pasos' : 'botones')); $('ayuda').showModal();
+}
+// Cierra la ayuda, va a la pantalla y resalta lo que se acaba de explicar.
+function muestra(v, id) {
+  $('ayuda').close(); go(v);
+  setTimeout(() => { const e = $(id), q = e.closest('details'); if (q) q.open = true; e.scrollIntoView({ block: 'center', inline: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); e.classList.add('mira'); setTimeout(() => e.classList.remove('mira'), 4500); }, 150);
+}
+$('ayuda').addEventListener('keydown', e => { if ($('ayPasos').hidden) return; if (e.key === 'ArrowRight') ayPaso(ayN + 1); if (e.key === 'ArrowLeft') ayPaso(ayN - 1); });
 // ---------- Perfil ----------
 const SILUETA = document.querySelector('nav .ava').innerHTML;
 const pintaFoto = (e, f) => { e.classList.toggle('con', !!f); if (f) { const i = new Image(); i.src = f; i.alt = ''; e.replaceChildren(i); } else e.innerHTML = SILUETA; };
@@ -876,7 +907,7 @@ const ON = {
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lmet: () => E.set('click', !E.click), lx: () => { rueda('lp', 'lroll', false); if (E.click) E.set('click', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
   bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
   ytPe: async () => { try { $('yt').value = await navigator.clipboard.readText(); $('yt').dispatchEvent(new Event('change')); } catch { $('yt').focus(); aviso('Mantén pulsado el cuadro y elige Pegar.'); } },
-  casa: inicio,
+  casa: inicio, ayu: () => ayuda(), bvS: () => ayuda('pasos'), bvN: ayVista, ayA: () => ayPaso(ayN - 1), ayS: () => ayN < GUIA.length - 1 ? ayPaso(ayN + 1) : $('ayuda').close(), ayV: () => { const p = GUIA[ayN]; if (p.pc && innerWidth > 940) { muestra('equipos', 'bm'); } else muestra(...p.ve); },
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
   nuE: abreEntrar, nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : abreEntrar(), nuA: saleTodos, nuS: () => { N.fuerza = true; N.sincroniza(); }, nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
@@ -891,7 +922,7 @@ document.addEventListener('click', e => {
   if (d.open) { S.cur = d.open; keep(); go('tocar'); }
   if (d.renueva) renueva(d.renueva);
   if (d.ord) { S.ord = d.ord; keep(); list(); } if (d.rec) { $('find').value = d.rec; list(); menu(); buscar(); }
-  if (d.casa) inicio();
+  if (d.casa) inicio(); if (d.ay) ayTab(d.ay); if (d.paso) ayPaso(+d.paso); if (d.ver) muestra('tocar', d.ver);
   if (d.borra) { borraCancion(d.borra); list(); } if (d.olvida) { S.rec = []; keep(); list(); }
   if (d.saca) tocaSet(r => r.ids = r.ids.filter(x => x !== d.saca));
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
