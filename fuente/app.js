@@ -775,13 +775,11 @@ function equipos() {
   pintaNube();
   const d = S.bk ? Math.floor((ahora() - S.bk) / 864e5) : -1;
   $('eqT').textContent = `${cuantas(S.songs.length)} y ${S.sets.length} ${S.sets.length === 1 ? 'repertorio' : 'repertorios'}. Cada navegador tiene su propia lista hasta que entras a tu cuenta.`; $('eqP').className = 'pto ok'; cara();
-  $('dir').textContent = location.href.split('#')[0].replace(/^https?:\/\//, ''); $('dirU').textContent = N.c.u ? ' ' + N.c.u : '';
-  if (!$('dirQ').firstChild) { const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0]); q.make(); $('dirQ').innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); }
+  $('dir').textContent = APP().replace(/^https?:\/\//, ''); $('dirU').textContent = N.c.u ? ' ' + N.c.u : '';
+  if (!$('dirQ').firstChild) { const q = qrcode(0, 'M'); q.addData(APP()); q.make(); $('dirQ').innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); }
+  opts($('cmQ'), [['', 'Todas mis canciones'], ...S.sets.filter(s => s.ids.length).map(s => [s.id, 'Repertorio: ' + s.name])], $('cmQ').value || '');
   $('bkT').textContent = (d < 0 ? 'Aún no has guardado una copia.' : d ? `Última copia: hace ${d} ${d === 1 ? 'día' : 'días'}.` : 'Última copia: hoy.');
   $('doms').textContent = M.SITIOS.map(x => x[1]).join(' '); $('cx').value = cx(); $('bu').value = S.bus; $('bc').value = S.clave;
-  const app = location.href.split('#')[0];
-  // Se lee textContent por bloques: algunas páginas solo dibujan lo que está en pantalla e innerText daría la canción cortada.
-  $('bm').href = `javascript:${encodeURIComponent(`(()=>{const A=${JSON.stringify(app)}+'#importar=',Y=/(^|\\.)youtube\\.com$/.test(location.hostname)&&/[?&]v=([\\w-]{11})|\\/shorts\\/([\\w-]{11})/.exec(location.href);if(Y){open(A+encodeURIComponent(JSON.stringify({b:2,yt:1,v:Y[1]||Y[2]})));return}const c=document.querySelector('pre[data-chord-content]'),k=/Ton[oa]m?:\\s*([A-G][#b]?m?)/.exec((document.querySelector('[data-chord-config]')||{}).textContent||'');const T=p=>[...p.childNodes].map(n=>{const t=n.textContent;return n.nodeName==='DIV'&&!t.endsWith('\\n')?t+'\\n':t}).join('');const s=c?(k?'{key: '+k[1]+'}\\n':'')+T(c):String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(T).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}const y=document.querySelector('iframe[src*="youtube"]'),H=(y?y.src:'')+' '+document.documentElement.innerHTML,v=[/youtube(?:-nocookie)?\\.com\\/embed\\/([\\w-]{11})/,/"(?:youtube_?id|videoId|yt_?id)\\\\?"\\s*:\\s*\\\\?"([\\w-]{11})\\\\?"/i,/(?:ytimg\\.com|img\\.youtube\\.com)\\/vi(?:_webp)?\\/([\\w-]{11})\\//].map(r=>r.exec(H)).find(Boolean);open(A+encodeURIComponent(JSON.stringify({b:2,x:s.slice(0,40000),t:document.title,v:v?v[1]:'',w:location.href})))})()`)}`;
   const lista = !!navigator.serviceWorker?.controller;
   $('off').textContent = LOCAL ? 'Estás usando el archivo guardado en este equipo: ya funciona sin internet. Para el celular, las tabletas y el botón de importación, publica la app.' : !navigator.serviceWorker ? 'Este navegador no puede guardar la app. Ábrela desde una dirección https.' : lista ? 'La app ya está guardada en este equipo y abre sin internet.' : 'Guardando la app para usarla sin internet.';
 }
@@ -794,13 +792,17 @@ function ayTab(t) {
   for (const [k, i] of [['pasos', 'ayPasos'], ['botones', 'ayBotones'], ['dudas', 'ayDudas']]) $(i).hidden = k !== t;
   document.querySelectorAll('[data-ay]').forEach(b => { b.classList.toggle('on', b.dataset.ay === t); b.setAttribute('aria-pressed', b.dataset.ay === t); }); $('ayuda').scrollTop = 0;
 }
+// Los primeros pasos cambian según el equipo: en el PC se usa el botón de la barra de marcadores; en el celular se copia y se pega.
+let ayE = matchMedia('(pointer:coarse)').matches || innerWidth < 761 ? 'movil' : 'pc';
+const guia = () => GUIA.filter(x => !x.en || x.en === ayE);
 function ayPaso(n) {
-  ayN = Math.max(0, Math.min(GUIA.length - 1, n)); const p = GUIA[ayN];
-  $('ayI').src = `ayuda/${ayN + 1}.webp`; $('ayI').alt = 'Pantalla de la app: ' + p.t; $('ayC').textContent = `Paso ${ayN + 1} de ${GUIA.length}`; $('ayH').textContent = p.t;
-  $('ayL').innerHTML = p.l.map(x => `<li><span>${x}</span></li>`).join(''); $('ayO').innerHTML = p.n;
-  $('ayA').disabled = !ayN; $('ayS').textContent = ayN < GUIA.length - 1 ? 'Siguiente' : 'Terminar';
-  $('ayD').innerHTML = GUIA.map((x, i) => `<button data-paso="${i}" class="${i === ayN ? 'on' : ''}" aria-label="Paso ${i + 1}: ${x.t}"></button>`).join(''); $('ayuda').scrollTop = 0;
-  if (GUIA[ayN + 1]) new Image().src = `ayuda/${ayN + 2}.webp`;
+  const G = guia(); ayN = Math.max(0, Math.min(G.length - 1, n)); const p = G[ayN];
+  $('ayI').src = `ayuda/${p.i}.webp`; $('ayI').alt = 'Imagen del paso: ' + p.t; $('ayC').textContent = `Paso ${ayN + 1} de ${G.length}`; $('ayH').textContent = p.t;
+  $('ayL').innerHTML = p.l.map(x => `<li><span>${x}</span></li>`).join(''); $('ayO').innerHTML = p.n; $('ayBm').hidden = !p.bm; $('ayV').hidden = !p.ve;
+  $('ayA').disabled = !ayN; $('ayS').textContent = ayN < G.length - 1 ? 'Siguiente' : 'Terminar';
+  $('ayD').innerHTML = G.map((x, i) => `<button data-paso="${i}" class="${i === ayN ? 'on' : ''}" aria-label="Paso ${i + 1}: ${x.t}"></button>`).join(''); $('ayuda').scrollTop = 0;
+  document.querySelectorAll('[data-eq]').forEach(b => { b.classList.toggle('on', b.dataset.eq === ayE); b.setAttribute('aria-pressed', b.dataset.eq === ayE); });
+  if (G[ayN + 1]) new Image().src = `ayuda/${G[ayN + 1].i}.webp`;
 }
 function ayuda(t) {
   if (!$('ayB').firstChild) {
@@ -837,6 +839,30 @@ async function respaldo() {
   const f = new Date(), n = `mis-acordes-${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}.json`, b = new Blob([JSON.stringify({ app: 'mis-acordes', v: 1, ...bib() }, null, 1)], { type: 'application/json' });
   const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
   S.bk = ahora(); keep(); equipos();
+}
+
+// ---------- Compartir con otra persona ----------
+// El archivo lleva solo canciones y repertorios: nunca el perfil, la foto, las notas personales ni los ajustes de quien lo envía.
+const APP = () => location.href.split('#')[0].split('?')[0];
+// Arma el botón “Enviar a Mis Acordes”. Se usa en Perfil y en la ayuda, así que queda listo al abrir la app.
+function ponBoton() {
+  const app = APP();
+  // Se lee textContent por bloques: algunas páginas solo dibujan lo que está en pantalla e innerText daría la canción cortada.
+  $('bm').href = `javascript:${encodeURIComponent(`(()=>{const A=${JSON.stringify(app)}+'#importar=',Y=/(^|\\.)youtube\\.com$/.test(location.hostname)&&/[?&]v=([\\w-]{11})|\\/shorts\\/([\\w-]{11})/.exec(location.href);if(Y){open(A+encodeURIComponent(JSON.stringify({b:2,yt:1,v:Y[1]||Y[2]})));return}const c=document.querySelector('pre[data-chord-content]'),k=/Ton[oa]m?:\\s*([A-G][#b]?m?)/.exec((document.querySelector('[data-chord-config]')||{}).textContent||'');const T=p=>[...p.childNodes].map(n=>{const t=n.textContent;return n.nodeName==='DIV'&&!t.endsWith('\\n')?t+'\\n':t}).join('');const s=c?(k?'{key: '+k[1]+'}\\n':'')+T(c):String(getSelection()).trim()?String(getSelection()):[...document.querySelectorAll('pre')].map(T).sort((a,b)=>b.length-a.length)[0]||'';if(!s.trim()){alert('Selecciona la canción y vuelve a tocar el botón.');return}const y=document.querySelector('iframe[src*="youtube"]'),H=(y?y.src:'')+' '+document.documentElement.innerHTML,v=[/youtube(?:-nocookie)?\\.com\\/embed\\/([\\w-]{11})/,/"(?:youtube_?id|videoId|yt_?id)\\\\?"\\s*:\\s*\\\\?"([\\w-]{11})\\\\?"/i,/(?:ytimg\\.com|img\\.youtube\\.com)\\/vi(?:_webp)?\\/([\\w-]{11})\\//].map(r=>r.exec(H)).find(Boolean);open(A+encodeURIComponent(JSON.stringify({b:2,x:s.slice(0,40000),t:document.title,v:v?v[1]:'',w:location.href})))})()`)}`;
+  $('ayBm').href = $('bm').href;
+}
+async function comparteApp() {
+  const t = 'Esta es la app con la que toco: busca canciones, cambia el tono y muestra los acordes. No necesitas cuenta. Al abrirla, toca “Ver el paso a paso”.';
+  if (navigator.share) try { return await navigator.share({ title: 'Mis Acordes', text: t, url: APP() }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(t + ' ' + APP()); aviso('Mensaje copiado. Pégalo en WhatsApp o en un correo.'); } catch { aviso('No pude copiarlo. La dirección es ' + APP()); }
+}
+async function comparteCanciones() {
+  const r = S.sets.find(x => x.id === $('cmQ').value), songs = S.songs.filter(s => s.id !== 'muestra' && (!r || r.ids.includes(s.id))).map(({ mem, ...s }) => s);
+  if (!songs.length) return aviso('No hay canciones para enviar.');
+  const d = JSON.stringify({ app: 'mis-acordes', v: 1, songs, sets: r ? [r] : S.sets.filter(x => x.ids.length), del: {} }), f = new File([d], 'canciones-mis-acordes.txt', { type: 'text/plain' });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f], title: 'Canciones de Mis Acordes' }); } catch (e) { if (e.name === 'AbortError') return; }
+  const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  aviso(`Guardé un archivo con ${cuantas(songs.length)}. Envíalo por WhatsApp o correo.`);
 }
 
 // ---------- Navegación ----------
@@ -905,16 +931,16 @@ const ON = {
   vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').value = ''; $('yt').focus(); },
   vA: () => { Y.a = Y.t; Y.b = null; vabT(); }, vB: () => { if (Y.t > Y.a + 1) { Y.b = Y.t; Y.salto = performance.now(); yHaz('seekTo', Y.a, true); } else aviso('El final debe ir después del inicio.'); vabT(); }, vC: () => { Y.a = Y.b = null; vabT(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lmet: () => E.set('click', !E.click), lx: () => { rueda('lp', 'lroll', false); if (E.click) E.set('click', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
-  bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
+  bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(APP()); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
   ytPe: async () => { try { $('yt').value = await navigator.clipboard.readText(); $('yt').dispatchEvent(new Event('change')); } catch { $('yt').focus(); aviso('Mantén pulsado el cuadro y elige Pegar.'); } },
-  casa: inicio, ayu: () => ayuda(), bvS: () => ayuda('pasos'), bvN: ayVista, ayA: () => ayPaso(ayN - 1), ayS: () => ayN < GUIA.length - 1 ? ayPaso(ayN + 1) : $('ayuda').close(), ayV: () => { const p = GUIA[ayN]; if (p.pc && innerWidth > 940) { muestra('equipos', 'bm'); } else muestra(...p.ve); },
+  casa: inicio, ayu: () => ayuda(), bvS: () => ayuda('pasos'), bvN: ayVista, ayA: () => ayPaso(ayN - 1), ayS: () => ayN < guia().length - 1 ? ayPaso(ayN + 1) : $('ayuda').close(), ayV: () => muestra(...guia()[ayN].ve),
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },
   cxGo: () => { const v = $('cx').value.trim(), m = /[?&]cx=([\w:-]+)/.exec(v), id = m ? m[1] : v; if (id && !/^[\w:-]{8,80}$/.test(id)) return aviso('Pega el identificador o el código que entrega Google.'); const cambia = window.google && id !== cx(); S.cx = id ? (id === CX ? '' : id) : 'no'; $('cx').value = id; keep(); aviso(id ? 'Buscador de Google activado. Pruébalo en Canciones.' : 'Buscador de Google desactivado.'); if (cambia) setTimeout(() => location.reload(), 900); },
   nuE: abreEntrar, nuB: () => N.dentro && nuEst !== 'vence' ? go('equipos') : abreEntrar(), nuA: saleTodos, nuS: () => { N.fuerza = true; N.sincroniza(); }, nuX: () => { N.sale(); pintaNube('vence'); aviso('Saliste. Tus canciones siguen en este equipo.'); }, nuZ: saleBorra,
-  syNew: syHost, syGo: syJoin, bkOut: respaldo, buGo: () => { const u = $('bu').value.trim(); if (u && !/^https:\/\/[^\s]+$/.test(u)) return aviso('La dirección debe empezar por https://'); S.bus = u; S.clave = $('bc').value; hallado.clear(); keep(); aviso(u ? 'Buscador guardado.' : 'Buscador desactivado.'); }
+  syNew: syHost, syGo: syJoin, bkOut: respaldo, cmA: comparteApp, cmC: comparteCanciones, buGo: () => { const u = $('bu').value.trim(); if (u && !/^https:\/\/[^\s]+$/.test(u)) return aviso('La dirección debe empezar por https://'); S.bus = u; S.clave = $('bc').value; hallado.clear(); keep(); aviso(u ? 'Buscador guardado.' : 'Buscador desactivado.'); }
 };
 for (const i in ON) $(i).onclick = ON[i];
-$('bm').onclick = e => { e.preventDefault(); aviso(LOCAL ? 'Este botón funciona cuando la app está publicada.' : 'Arrástralo a la barra de marcadores.'); };
+$('bm').onclick = $('ayBm').onclick = e => { e.preventDefault(); aviso(LOCAL ? 'Este botón funciona cuando la app está publicada.' : 'Arrástralo a la barra de marcadores.'); };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset;
   if (!d) return;
@@ -922,7 +948,7 @@ document.addEventListener('click', e => {
   if (d.open) { S.cur = d.open; keep(); go('tocar'); }
   if (d.renueva) renueva(d.renueva);
   if (d.ord) { S.ord = d.ord; keep(); list(); } if (d.rec) { $('find').value = d.rec; list(); menu(); buscar(); }
-  if (d.casa) inicio(); if (d.ay) ayTab(d.ay); if (d.paso) ayPaso(+d.paso); if (d.ver) muestra('tocar', d.ver);
+  if (d.casa) inicio(); if (d.ay) ayTab(d.ay); if (d.paso) ayPaso(+d.paso); if (d.eq) { ayE = d.eq; ayPaso(Math.min(ayN, 2)); } if (d.ver) muestra('tocar', d.ver);
   if (d.borra) { borraCancion(d.borra); list(); } if (d.olvida) { S.rec = []; keep(); list(); }
   if (d.saca) tocaSet(r => r.ids = r.ids.filter(x => x !== d.saca));
   if (d.set) tocaSet(r => r.ids = r.ids.includes(d.set) ? r.ids.filter(x => x !== d.set) : [...r.ids, d.set]);
@@ -975,7 +1001,7 @@ $('pim').onchange = () => { S.imp = { z: +$('iz').value, c: +$('ic').value, d: $
 for (const i of ['dr', 'dt', 'db']) $(i).onchange = digCambia;
 $('sheet').addEventListener('click', e => { if (corr) { const x = e.target.closest('[data-r]'); if (x) abreLinea(+x.dataset.r); return; } const b = e.target.closest('b[data-c]'), s = song(); if (b) digitacion(M.chord(b.dataset.c, M.vis(s), s.key, 'en')); });
 $('sv').onchange = e => { S.sver = e.target.value; keep(); pintaSala(); }; $('sk').onchange = e => { sala.capo = +e.target.value; pintaSala(); }; $('ss').onchange = e => { sala.id = e.target.value; sala.i = 0; difunde(); };
-$('bkIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; let r = false; try { r = recibe(JSON.parse(await f.text())); } catch { } e.target.value = ''; aviso(r || 'Ese archivo no es un respaldo de Mis Acordes. No se cambió nada.'); equipos(); };
+$('bkIn').onchange = $('cmI').onchange = async e => { const f = e.target.files[0]; if (!f) return; let r = false; try { r = recibe(JSON.parse(await f.text())); } catch { } e.target.value = ''; aviso(r || 'Ese archivo no es de Mis Acordes. No se cambió nada.'); equipos(); };
 addEventListener('beforeunload', e => { if (sala?.host) e.preventDefault(); });
 
 // ---------- Arranque ----------
@@ -984,7 +1010,7 @@ const LOCAL = location.protocol === 'file:';
 viste();
 for (let i = 0; i < 2 && !leido; i++) try { await carga(); } catch { }
 if (!leido) aviso('Este navegador no deja leer tus canciones guardadas. Revisa que no estés en una pestaña privada y vuelve a intentar.', 'Reintentar', () => location.reload());
-sano(); pane('acordes'); nueva(); route(); pintaNube(); cara();
+sano(); pane('acordes'); nueva(); ponBoton(); route(); pintaNube(); cara();
 navigator.storage?.persist?.().catch(() => { });
 if (!LOCAL && navigator.serviceWorker) { navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r?.update().catch(() => { }); })).catch(() => { }); const antes = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (antes) aviso('Hay una versión nueva.', 'Actualizar', () => location.reload()); if (!$('v-equipos').hidden) equipos(); }); }
 viste(); document.documentElement.dataset.listo = '1';
