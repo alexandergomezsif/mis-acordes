@@ -5,6 +5,7 @@ import { codigo, normaliza, Anfitrion, Invitado } from './conexion.js';
 import qrcode from './vendor/qrcode.js';
 import { GUIA, BOTONES, DUDAS } from './ayuda.js';
 import { Nube } from './nube.js';
+import { creaAprender } from './aprender.js';
 
 const $ = i => document.getElementById(i), { esc } = M;
 const nid = () => codigo(10).toLowerCase(), ahora = () => Date.now();
@@ -865,8 +866,13 @@ async function comparteCanciones() {
   aviso(`Guardé un archivo con ${cuantas(songs.length)}. Envíalo por WhatsApp o correo.`);
 }
 
+// ---------- Aprender ----------
+const AP = creaAprender({ $, aviso, ajustes: () => S, cancion: () => song(), canciones: () => [...S.songs].sort((a, b) => a.t.localeCompare(b.t, 'es')), elige: id => { S.cur = id; keep(); },
+  // Una canción propia no tiene video en YouTube: se marca como ya buscada para que la app no le ponga uno ajeno.
+  guarda: ({ t, x, key, bpm }) => { const s = crea({ x, meta: { bpm } }, t, S.perfil.nombre, key); yaBusque(s.id); S.cur = s.id; keep(); go('tocar'); aviso('Canción guardada. Con Corregir puedes mover los acordes.'); } });
+
 // ---------- Navegación ----------
-const V = { canciones: list, tocar: play, agregar: prev, sesion: () => { $('jn').value ||= S.name; $('jsong').textContent = song() ? `Vas a empezar con “${song().t}”.` : 'Agrega primero una canción.'; pintaSala(false); }, equipos };
+const V = { canciones: list, tocar: play, agregar: prev, sesion: () => { $('jn').value ||= S.name; $('jsong').textContent = song() ? `Vas a empezar con “${song().t}”.` : 'Agrega primero una canción.'; pintaSala(false); }, aprender: AP.pinta, equipos };
 const go = v => { if (location.hash === '#' + v) route(); else location.hash = v; };
 function route() {
   const h = location.hash.slice(1);
@@ -888,6 +894,7 @@ function route() {
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + (v === 'sesion' ? 'tocar' : v); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   // Una edición abierta sin cambios no se queda ocupando Agregar.
   if (v !== 'agregar' && ed) { const s = song(ed); if (s?.x === $('ax').value && s.t === $('at').value && s.a === $('aa').value) nueva(); }
+  if (v !== 'aprender') AP.para();
   lado(v);
   if (v !== 'tocar') { if (AF.on) mic(); halt(); corrige(false); if (document.body.classList.contains('plena')) plena(false); video(false); panel(); $('tools').classList.remove('open'); }
   V[v]();
@@ -917,6 +924,7 @@ const ON = {
   capoGo: () => upd({ capo: M.bestCapo(song()) }), vGo: () => upd({ n: M.voice(song(), S.vlo, S.vhi) }), mic,
   tap: () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2000) taps = []; taps = [...taps.slice(-7), t]; if (taps.length > 2) upd({ bpm: Math.max(40, Math.min(220, Math.round(60000 * (taps.length - 1) / (t - taps[0])))) }); },
   edit: () => { const s = song(); if (!ed && $('ax').value.trim() && !confirm('Tienes una canción sin guardar en Agregar. ¿Descartarla?')) return; nueva(s.t, s.a, s.x); ed = s.id; $('addT').textContent = 'Editar canción'; go('agregar'); }, noed: () => { nueva(); go('tocar'); },
+  anl: () => { AP.tema('analizar'); go('aprender'); },
   bye: () => { borraCancion(song().id); go('canciones'); },
   save: guarda, clr: () => nueva(), paste: async () => { try {
     let h = '', t = '';

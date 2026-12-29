@@ -36,6 +36,15 @@ La app instalada en iPhone o iPad puede guardar sus datos aparte de los del nave
 | Corregir | Toca una línea para cambiar sus acordes o su letra, en el tono que estás viendo. |
 | Imprimir | Imprime o guarda en PDF, en una o dos columnas, con o sin diagramas. |
 
+## Aprender
+
+Teoría con ejemplos que suenan en la tonalidad elegida: círculo de quintas, emociones, armonía, escalas en el diapasón, melodía, ritmo, composición, entrenamiento de oído y glosario. Funciona sin internet.
+
+- **Mis canciones** analiza la canción abierta: grados, funciones, acordes de otra tonalidad y progresiones conocidas. También se abre desde Tocar, Ajustes, Canción, Analizar los acordes.
+- **Crear canción** arma verso, precoro, coro y puente, y guarda el resultado como una canción normal. El borrador vive solo en el navegador.
+
+Los textos están en `fuente/lecciones.js`, la lógica en `fuente/teoria.js` y la pantalla en `fuente/aprender.js`.
+
 ## Guardado en Google Drive
 
 `servidor/Codigo.gs` es un Google Apps Script que vive en la cuenta del dueño y guarda la biblioteca en la carpeta "Mis Acordes" de su Drive. La app entra con usuario y clave, que se crean la primera vez. Para cambiar la dirección: `GUARDA` en `fuente/app.js`. Si olvidas la clave, ejecuta `olvideMiClave` en el editor del script. Si cambias el código, publica una versión nueva de la misma implementación para conservar la dirección.
