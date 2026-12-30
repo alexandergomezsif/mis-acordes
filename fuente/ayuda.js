@@ -30,7 +30,7 @@ export const BOTONES = [
   ['scr', 'Desplazar', 'La letra baja sola. Con − y + cambias la velocidad.']
 ];
 export const DUDAS = [
-  ['¿Cómo aprendo teoría o compongo una canción?', 'Entra a <b>Aprender</b>. Tiene círculo de quintas, tríadas, séptimas, arpegios y modos griegos, y todo suena en la tonalidad que elijas. En <b>Crear canción</b> armas la tuya y la guardas en tu lista; en <b>Mis canciones</b> ves qué función cumple cada acorde.'],
+  ['¿Cómo aprendo teoría o compongo una canción?', 'Entra a <b>Aprender</b>. Tiene círculo de quintas, tríadas, séptimas, arpegios y modos griegos, y todo suena en la tonalidad que elijas. En <b>Componer</b> respondes unas preguntas y sale el plan de tu canción: la escribes tú con conteo de sílabas, o llevas las instrucciones a una IA. En <b>Armar acordes</b> pruebas progresiones; en <b>Mis canciones</b> ves qué función cumple cada acorde.'],
   ['¿Cómo le comparto la app o mis canciones a alguien?', 'En <b>Perfil</b>, abre <b>Compartir con otra persona</b>. Puede usarla sin cuenta.'],
   ['No veo mis canciones en otro equipo', 'Entra con el mismo usuario en los dos. En <b>Perfil</b>, los dos puntos deben estar en verde.'],
   ['¿Cómo borro una canción?', 'En <b>Canciones</b>, toca la caneca que está a su derecha. Tienes 20 segundos para <b>Deshacer</b>.'],

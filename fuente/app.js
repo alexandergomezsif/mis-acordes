@@ -867,7 +867,7 @@ async function comparteCanciones() {
 }
 
 // ---------- Aprender ----------
-const AP = creaAprender({ $, aviso, ajustes: () => S, cancion: () => song(), canciones: () => [...S.songs].sort((a, b) => a.t.localeCompare(b.t, 'es')), elige: id => { S.cur = id; keep(); },
+const AP = creaAprender({ $, aviso, agrega: t => { go('agregar'); if (t && !$('at').value) $('at').value = t; $('ax').focus(); }, ajustes: () => S, cancion: () => song(), canciones: () => [...S.songs].sort((a, b) => a.t.localeCompare(b.t, 'es')), elige: id => { S.cur = id; keep(); },
   // Una canción propia no tiene video en YouTube: se marca como ya buscada para que la app no le ponga uno ajeno.
   guarda: ({ t, x, key, bpm }) => { const s = crea({ x, meta: { bpm } }, t, S.perfil.nombre, key); yaBusque(s.id); S.cur = s.id; keep(); go('tocar'); aviso('Canción guardada. Con Corregir puedes mover los acordes.'); } });
 
@@ -939,7 +939,7 @@ const ON = {
   vcam: () => { if (!$('live').hidden) $('lx').click(); if (document.body.classList.contains('plena')) plena(false); if ($('pyt').hidden) panel('byt'); $('yt').value = ''; $('yt').focus(); },
   vA: () => { Y.a = Y.t; Y.b = null; vabT(); }, vB: () => { if (Y.t > Y.a + 1) { Y.b = Y.t; Y.salto = performance.now(); yHaz('seekTo', Y.a, true); } else aviso('El final debe ir después del inicio.'); vabT(); }, vC: () => { Y.a = Y.b = null; vabT(); },
   lroll: () => rueda('lp', 'lroll', !rolls.lp), la: () => mueve(-1), lb: () => mueve(1), lm: () => { S.live = Math.max(16, S.live - 2); keep(); vivo(); }, lg: () => { S.live = Math.min(64, S.live + 2); keep(); vivo(); }, lmet: () => E.set('click', !E.click), lx: () => { rueda('lp', 'lroll', false); if (E.click) E.set('click', false); $('live').hidden = true; S.cur = lids[li]; keep(); pantalla(!!sala); route(); },
-  bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(APP()); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
+  irCo: () => { go('aprender'); AP.tema('componer'); }, bju: () => go('sesion'), jvol: () => go('tocar'), pfE: abrePerfil, pfF: abrePerfil, peQ: () => { foto = ''; pintaFoto($('peA'), ''); $('peQ').hidden = true; }, dirC: async () => { try { await navigator.clipboard.writeText(APP()); aviso('Dirección copiada.'); } catch { aviso('No pude copiarla. Escríbela como aparece aquí.'); } },
   ytPe: async () => { try { $('yt').value = await navigator.clipboard.readText(); $('yt').dispatchEvent(new Event('change')); } catch { $('yt').focus(); aviso('Mantén pulsado el cuadro y elige Pegar.'); } },
   casa: inicio, ayu: () => ayuda(), bvS: () => ayuda('pasos'), bvN: ayVista, ayA: () => ayPaso(ayN - 1), ayS: () => ayN < guia().length - 1 ? ayPaso(ayN + 1) : $('ayuda').close(), ayV: () => muestra(...guia()[ayN].ve),
   host: dirige, join: sigue, sx: cierra, sp: () => paso(-1), sn: () => paso(1), szm: () => { S.sz = Math.max(14, S.sz - 2); keep(); pintaSala(); }, szp: () => { S.sz = Math.min(56, S.sz + 2); keep(); pintaSala(); }, qrX: () => { $('qr').hidden = !$('qr').hidden; $('qrX').textContent = $('qr').hidden ? 'Mostrar código' : 'Ocultar código'; },

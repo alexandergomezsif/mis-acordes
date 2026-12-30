@@ -3,9 +3,10 @@ import * as M from './musica.js';
 import * as T from './teoria.js';
 import * as L from './lecciones.js';
 import { ref, rasgueo } from './audio.js';
+import { creaCompositor, nuevo } from './compositor.js';
 
 const { esc } = M, GUARDADO = 'mis-acordes-aprender';
-const TEMAS = [['circulo', 'Círculo de quintas'], ['triadas', 'Tríadas'], ['septimas', 'Séptimas'], ['arpegios', 'Arpegios'], ['modos', 'Modos griegos'], ['emociones', 'Emociones'], ['armonia', 'Armonía'], ['escalas', 'Escalas'], ['melodia', 'Melodía'], ['ritmo', 'Ritmo'], ['componer', 'Componer'], ['crear', 'Crear canción'], ['analizar', 'Mis canciones'], ['oido', 'Oído'], ['glosario', 'Glosario']];
+const TEMAS = [['componer', 'Componer'], ['circulo', 'Círculo de quintas'], ['triadas', 'Tríadas'], ['septimas', 'Séptimas'], ['arpegios', 'Arpegios'], ['modos', 'Modos griegos'], ['emociones', 'Emociones'], ['armonia', 'Armonía'], ['escalas', 'Escalas'], ['melodia', 'Melodía'], ['ritmo', 'Ritmo'], ['crear', 'Armar acordes'], ['analizar', 'Mis canciones'], ['oido', 'Oído'], ['glosario', 'Glosario']];
 const SECC = ['Verso', 'Precoro', 'Coro', 'Puente'];
 const OIDO = {
   acordes: ['Tipo de acorde', [['', 'Mayor'], ['m', 'Menor'], ['7', 'Séptima'], ['maj7', 'Séptima mayor'], ['dim', 'Disminuido'], ['sus4', 'sus4']]],
@@ -13,9 +14,9 @@ const OIDO = {
   grados: ['Acorde de la tonalidad', ['ii', 'IV', 'V', 'vi'].map(g => [g, g])]
 };
 
-export function creaAprender({ $, ajustes, cancion, canciones, elige, guarda, aviso }) {
-  let E = { k: 'C', tema: 'circulo', esc: 'mayor', emo: 0, oido: 'acordes', gira: 0, tr: { p: 0, q: 0, s: 0 }, se: { p: 0, q: 0 }, ar: { i: 0, c: 1 }, mg: 1, mm: 1, pts: {}, sec: 0, t: '', bpm: 90, br: SECC.map(n => ({ n, m: 0, a: [], t: '' })) };
-  try { const g = JSON.parse(localStorage.getItem(GUARDADO)); if (g && M.KEYS.includes(g.k) && g.br?.length === 4) E = { ...E, ...g }; } catch { }
+export function creaAprender({ $, ajustes, cancion, canciones, elige, guarda, agrega, aviso }) {
+  let E = { k: 'C', tema: 'circulo', esc: 'mayor', emo: 0, oido: 'acordes', gira: 0, tr: { p: 0, q: 0, s: 0 }, se: { p: 0, q: 0 }, ar: { i: 0, c: 1 }, mg: 1, mm: 1, pts: {}, sec: 0, t: '', bpm: 90, br: SECC.map(n => ({ n, m: 0, a: [], t: '' })), co: nuevo() };
+  try { const g = JSON.parse(localStorage.getItem(GUARDADO)); if (g && M.KEYS.includes(g.k) && g.br?.length === 4) E = { ...E, ...g, co: { ...nuevo(), ...g.co } }; } catch { }
   const anota = () => { try { localStorage.setItem(GUARDADO, JSON.stringify(E)); } catch { } };
   const caja = $('apC'), modo = () => ajustes().nota === 'es' ? 'es' : 'en';
   // El nombre conserva la escritura propia de la tonalidad: Ab en Do, no G#.
@@ -26,7 +27,7 @@ export function creaAprender({ $, ajustes, cancion, canciones, elige, guarda, av
   // ---------- Reproductor ----------
   let P = null, reloj, idx = 0, vistas = null; // P: { l: acordes, bpm, t: título, id }
   const suena = () => { const a = P.l[idx]; toca(a.c); marca(); reloj = setTimeout(() => { idx = (idx + 1) % P.l.length; suena(); }, 120000 / P.bpm); };
-  function para() { clearTimeout(reloj); clearInterval(reloj); reloj = null; P = null; marca(); }
+  function para() { CO.calla(); clearTimeout(reloj); clearInterval(reloj); reloj = null; P = null; marca(); }
   function pon(id, t, l, bpm) { const igual = P?.id === id; para(); if (igual || !l.length) return; P = { id, t, l, bpm }; vistas = { l, t }; idx = 0; suena(); }
   function marca() {
     $('apP').hidden = !P; caja.querySelectorAll('[data-ej]').forEach(b => { const v = P?.id === b.dataset.ej; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); [...b.querySelectorAll('i')].forEach((x, i) => x.classList.toggle('va', v && i === idx)); });
@@ -179,22 +180,26 @@ ${em ? `<h2>Progresiones conocidas</h2><div class="fis">${em}</div>` : ''}
 <p role="status" class="lead">${!q || q.ok == null ? '' : q.ok ? 'Correcto.' : `Era ${esc(o[1].find(x => x[0] === q.r)[1])}. Repítelo y compáralo con el que elegiste.`}</p><p class="note">${p[1] ? `Llevas ${p[0]} de ${p[1]} (${Math.round(p[0] / p[1] * 100)} %).` : 'Cinco minutos al día rinden más que una hora a la semana.'}</p>`;
   }
 
+  // ---------- Componer ----------
+  const CO = creaCompositor({ $, C: () => E.co, anota, pinta: sube => { pinta(); if (sube) $('v-aprender').scrollTop = 0; }, nom, largo, clave: () => E.k, toca, nota: ref, para: () => para(), aviso, guarda, agrega,
+    metodo: () => `<h3>De la idea a la canción</h3><ol class="pasos">${L.METODO.map(([b, x]) => `<li><b>${b}</b> ${x}</li>`).join('')}</ol><h3>La canción como un mapa de energía</h3><p>Las alturas son una guía. Lo que importa es que haya contraste.</p><div class="mapa">${L.MAPA.map(([t, h, f]) => `<div class="f${f}" style="height:${h}%"><span>${t}</span></div>`).join('')}</div>${textos(L.PARTES)}<h3>Letra</h3>${textos(L.LETRA)}` });
+
   // ---------- Temas ----------
   const VER = {
     circulo: () => `<div class="ci"><svg id="apR" viewBox="-300 -300 600 600" role="group" aria-label="Círculo de quintas"></svg><div class="cid"><div id="apD"></div><p id="apF"></p><p class="cla"><span class="f0">Casa</span><span class="f1">Salida</span><span class="f2">Tensión</span></p><button id="apGi" class="${E.gira ? 'on' : ''}" aria-pressed="${!!E.gira}">Tonalidad arriba</button><p class="note">Los acordes de color son los que caben en la tonalidad: la casa, un vecino a cada lado y los que quedan debajo. Con la tonalidad arriba, siempre forman el mismo bloque. Toca uno para oírlo. Los vecinos comparten casi todas sus notas; por eso suenan bien juntos.</p></div></div><h2>Los mismos acordes, otro ánimo</h2><div class="fis">${L.INICIO.map(ficha).join('')}</div><p>Una tonalidad mayor y su relativa menor tienen las mismas notas. Lo que decide si suena alegre o triste es dónde descansan la melodía y el final de la frase.</p>`,
-    emociones: () => { const e = L.EMOCIONES[E.emo] || L.EMOCIONES[0]; return `<div class="chips env" role="group" aria-label="Emoción">${L.EMOCIONES.map((x, i) => `<button data-emo="${i}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${x[0]}</button>`).join('')}</div><div class="rec"><div><h2>${e[0]}</h2>${e[1].map(x => ejemplo(e[0], x)).join('')}<button id="apUs">Usar en Crear canción</button></div><dl>${['Tempo', 'Modo', 'Melodía', 'Ritmo', 'Voz y letra'].map((t, i) => `<dt>${t}</dt><dd>${e[i + 2]}</dd>`).join('')}</dl></div><h2>Qué dicen los estudios</h2><p>${L.EVIDENCIA}</p><p class="note">Las recetas son práctica común y puntos de partida, no resultados de esos estudios.</p>`; },
+    emociones: () => { const e = L.EMOCIONES[E.emo] || L.EMOCIONES[0]; return `<div class="chips env" role="group" aria-label="Emoción">${L.EMOCIONES.map((x, i) => `<button data-emo="${i}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${x[0]}</button>`).join('')}</div><div class="rec"><div><h2>${e[0]}</h2>${e[1].map(x => ejemplo(e[0], x)).join('')}<button id="apUs">Usar en Armar acordes</button></div><dl>${['Tempo', 'Modo', 'Melodía', 'Ritmo', 'Voz y letra'].map((t, i) => `<dt>${t}</dt><dd>${e[i + 2]}</dd>`).join('')}</dl></div><h2>Qué dicen los estudios</h2><p>${L.EVIDENCIA}</p><p class="note">Las recetas son práctica común y puntos de partida, no resultados de esos estudios.</p>`; },
     armonia: () => `<h2>La familia de siete acordes</h2><p>Cada nota de la escala genera un acorde. Pensar en grados te deja cambiar de tonalidad sin reaprender la canción.</p>${[0, 1].map(m => { const k = T.enModo(E.k, m); return `<h3>${esc(largo(k))}</h3><div class="fila2">${T.acordes(m ? 'i ii° III iv v VI VII' : 'I ii iii IV V vi vii°', k).map(x => `<button class="gd f${x.f}" data-to="${esc(x.c)}">${esc(nom(x.c))}<small>${esc(x.g)}</small></button>`).join('')}</div>`; }).join('')}<p class="note">En un análisis de 100 canciones de rock, el acorde más usado después del I fue el IV, sobre todo justo antes de volver a casa.</p><h2>Cadencias: la puntuación de la frase</h2><div class="fis">${L.CADENCIAS.map(ficha).join('')}</div><h2>Recursos para sorprender</h2><div class="fis">${L.RECURSOS.map(ficha).join('')}</div><h2>Tipos de acorde y su color</h2><div class="ints">${L.TIPOS_AC.map(([x, t, d]) => { const c = M.root(E.k) + x; return `<button data-to="${esc(c)}"><b>${esc(nom(c))}</b><span>${t}</span><small>${d}</small></button>`; }).join('')}</div>`,
     escalas: () => { const mn = /^(menor|armonica|melodica|pentam|blues|dorico|frigio|locrio)$/.test(E.esc), r = M.root(mn ? T.relativa(E.k) : E.k), n = T.escala(E.esc, r); return `<label class="corto">Escala<select id="apE">${Object.entries(T.ESCALAS).map(([i, x]) => `<option value="${i}"${i === E.esc ? ' selected' : ''}>${x[0]}</option>`).join('')}</select></label><h2>${esc(M.es(r))}, ${T.ESCALAS[E.esc][0].toLowerCase()}</h2><p>${T.ESCALAS[E.esc][3]}</p><p class="gr">${n.map(x => esc(modo() === 'es' ? M.es(x) : x)).join(' – ')}</p><button id="apEs">Escuchar escala</button>${mastil(n)}<p class="note">La nota resaltada es la casa. En pantallas angostas, desliza el diapasón.</p><p>Las escalas dórica, frigia, lidia, mixolidia y locria son <button class="lk" data-tema="modos">modos griegos</button>. Allí ves de dónde sale cada una.</p>`; },
     melodia: () => `<h2>Unas notas descansan y otras piden moverse</h2><p>Toca cada grado para oírlo sobre la casa. Cuanto más alta la barra, más tensión.</p><div class="deg">${[...T.escala('mayor', M.root(E.k)), M.root(E.k)].map((x, i) => `<button data-de="${i}" class="${[0, 2, 4, 7].includes(i) ? 'f0' : 'f1'}" style="height:${54 + L.TENSION[i]}px" aria-label="Grado ${i + 1}, ${esc(M.es(x))}">${i + 1}<small>${esc(modo() === 'es' ? M.es(x) : x)}</small></button>`).join('')}</div>${textos(L.MELODIA)}<h2>Intervalos y su carácter</h2><p>El carácter es una convención útil, no una regla.</p><div class="ints">${L.INTERVALOS.map(([n, t, d]) => `<button data-in="${n}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`,
     ritmo: () => `<h2>Rasgueos</h2><p>↓ abajo, ↑ arriba, × apagado. Los más grandes van acentuados.</p><div class="fis">${L.RASGUEOS.map(([t, p, b, x], i) => `<div class="fi"><h3>${t}</h3><p>${x}</p><button class="ej" data-ej="r${i}" data-ra="${i}" aria-label="Escuchar rasgueo ${t}"><span class="ras">${[...p].map(c => `<i class="${/[BA]/.test(c) ? 'ac' : ''}">${{ b: '↓', a: '↑', x: '×', '.': '·' }[c.toLowerCase()]}</i>`).join('')}</span></button></div>`).join('')}</div><h2>Géneros</h2><p>El género vive más en el ritmo, el bajo y los instrumentos que en los acordes. Tempos y progresiones son aproximados.</p><div class="fis">${L.GENEROS.map(ficha).join('')}</div>`,
-    componer: () => `<h2>De la idea a la canción</h2><ol class="pasos">${L.METODO.map(([b, x]) => `<li><b>${b}</b> ${x}</li>`).join('')}</ol><div class="row sep"><button class="main" data-tema="crear">Empezar a crear</button></div><h2>La canción como un mapa de energía</h2><p>Las alturas son una guía. Lo que importa es que haya contraste.</p><div class="mapa">${L.MAPA.map(([t, h, f]) => `<div class="f${f}" style="height:${h}%"><span>${t}</span></div>`).join('')}</div>${textos(L.PARTES)}<h2>Letra</h2>${textos(L.LETRA)}`,
+    componer: () => CO.vista(),
     triadas, septimas, arpegios, modos, crear, analizar: analisis, oido,
     glosario: () => `<dl class="glo">${L.GLOSARIO.map(([t, x]) => `<dt>${t}</dt><dd>${x}</dd>`).join('')}</dl><h2>Fuentes</h2><ul class="fue">${L.FUENTES.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a></li>`).join('')}</ul><p class="note">Los tempos por género, las recetas y los consejos de composición son práctica común, no resultados de esos estudios.</p>`
   };
   function pinta() {
     $('apTe').innerHTML = TEMAS.map(([i, t]) => `<button data-tema="${i}" class="${i === E.tema ? 'on' : ''}" aria-pressed="${i === E.tema}">${t}</button>`).join('');
     $('apK').innerHTML = M.KEYS.slice(0, 12).map(k => `<option value="${k}"${k === E.k ? ' selected' : ''}>${esc(nomK(k))} / ${esc(nomK(T.relativa(k)))}</option>`).join('');
-    $('apKL').hidden = ['analizar', 'componer', 'glosario', 'ritmo'].includes(E.tema) && E.tema !== 'ritmo';
+    $('apKL').hidden = ['analizar', 'glosario'].includes(E.tema) || (E.tema === 'componer' && !CO.conTono());
     caja.innerHTML = VER[E.tema](); marca();
   }
   function tema(t, sube = true) { if (!VER[t]) return; para(); clearTimeout(relO); q = null; libre = null; E.tema = t; anota(); pinta(); if (sube) $('v-aprender').scrollTop = 0; const b = $('apTe').querySelector('.on'); $('apTe').scrollLeft = b.offsetLeft - $('apTe').offsetLeft - 40; }
@@ -202,6 +207,7 @@ ${em ? `<h2>Progresiones conocidas</h2><div class="fis">${em}</div>` : ''}
   $('v-aprender').addEventListener('click', e => {
     const b = e.target.closest('button,[data-rueda]'); if (!b) return; const d = b.dataset;
     if (d.tema) return tema(d.tema);
+    if (d.co) return CO.clic(d);
     if (d.tri != null || d.q3 != null) { if (d.tri != null) E.tr.p = +d.tri; if (d.q3 != null) E.tr.q = +d.q3; anota(); pinta(); const r = 48 + E.tr.p; return oye3(T.TRIADAS[E.tr.q][1].map(x => r + x)); }
     if (d.r7 != null || d.q7 != null) { if (d.r7 != null) E.se.p = +d.r7; if (d.q7 != null) E.se.q = +d.q7; anota(); pinta(); const m = T.SEPTIMAS[E.se.q][1].map(x => 48 + E.se.p + x); return melodia(m, m, 380); }
     if (d.f7) { const m = d.f7.split(',').map((x, i) => T.CUATRO[i] + +x); return melodia(m, m, 380); }
@@ -242,7 +248,7 @@ ${em ? `<h2>Progresiones conocidas</h2><div class="fis">${em}</div>` : ''}
     };
     HACE[b.id]?.();
   });
-  $('v-aprender').addEventListener('input', e => { const i = e.target.id, v = e.target.value; if (i === 'apTi') E.t = v; else if (i === 'apLe') E.br[E.sec].t = v.slice(0, 5000); else if (i === 'apBp') { if (+v >= 40 && +v <= 220) E.bpm = Math.round(+v); } else return; anota(); });
-  $('v-aprender').addEventListener('change', e => { const i = e.target.id, v = e.target.value; if (i === 'apK') { para(); clearTimeout(relO); E.k = v; E.tr = { ...E.tr, p: M.pc(M.root(v)), q: 0 }; E.se = { p: M.pc(M.root(v)), q: 0 }; vistas = null; libre = null; q = null; } else if (i === 'apE') E.esc = v; else if (i === 'ap3c') E.tr.s = +v; else if (i === 'apS') { para(); elige(v); } else if (i === 'apBp') { e.target.value = E.bpm; return; } else return; anota(); pinta(); });
-  return { pinta, para: () => { if (P) para(); clearTimeout(relO); }, tema };
+  $('v-aprender').addEventListener('input', e => { if (e.target.tagName !== 'SELECT' && CO.teclea(e.target)) return; const i = e.target.id, v = e.target.value; if (i === 'apTi') E.t = v; else if (i === 'apLe') E.br[E.sec].t = v.slice(0, 5000); else if (i === 'apBp') { if (+v >= 40 && +v <= 220) E.bpm = Math.round(+v); } else return; anota(); });
+  $('v-aprender').addEventListener('change', e => { if (e.target.id === 'coN') return CO.teclea(e.target); const i = e.target.id, v = e.target.value; if (i === 'apK') { para(); clearTimeout(relO); E.k = v; E.tr = { ...E.tr, p: M.pc(M.root(v)), q: 0 }; E.se = { p: M.pc(M.root(v)), q: 0 }; vistas = null; libre = null; q = null; } else if (i === 'apE') E.esc = v; else if (i === 'ap3c') E.tr.s = +v; else if (i === 'apS') { para(); elige(v); } else if (i === 'apBp') { e.target.value = E.bpm; return; } else return; anota(); pinta(); });
+  return { pinta, para: () => { if (P) para(); CO.calla(); clearTimeout(relO); }, tema };
 }
