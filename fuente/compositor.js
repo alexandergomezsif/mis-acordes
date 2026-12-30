@@ -36,6 +36,7 @@ export const PASOS = [
     ['evitar', 'corto', 'Palabras o temas que no quieres', 'nada de «corazón»']]],
   ['La música', 'El género decide el tempo y cuánto cabe en cada verso.', [
     ['gen', 'una', '¿Qué género?', null],
+    ['est', 'una', '¿Qué estilo?', null], // solo aparece si el género tiene variantes
     ['energia', 'una', '¿Con cuánta energía?', ['Suave', 'Media', 'Alta']],
     ['dura', 'una', '¿Qué tan larga?', ['Corta', 'Normal', 'Larga']],
     ['ref', 'corto', '¿A qué canciones o artistas se parece el ambiente?', 'solo como referencia, sin copiar'],
@@ -71,6 +72,35 @@ export const GEN = {
   'Metal': [130, 180, 'veloz', 4, 4, 8, 7, 'Con precoro', 'Asonante', 'guitarras distorsionadas en quintas, bajo y doble bombo']
 };
 PASOS[4][2][0][3] = Object.keys(GEN);
+// Variantes: los mismos datos del género y, al final, cómo suele escribirse la letra.
+export const ESTILOS = {
+  'Balada': {
+    'Balada pop': [66, 88, 'cuatro', 4, 4, 10, 8, 'Con precoro', 'Asonante', 'piano, guitarra acústica, cuerdas suaves y batería que entra en el coro', 'Confesión directa, en primera persona, con un coro fácil de recordar.'],
+    'Balada rock': [64, 84, 'cuatro', 4, 4, 9, 7, 'Con precoro', 'Asonante', 'guitarra limpia en el verso, guitarras distorsionadas en el coro, bajo, batería y solo de guitarra', 'Verso contenido y coro para cantar a todo pulmón, con vocales abiertas en las notas largas.'],
+    'Balada romántica': [60, 78, 'cuatro', 4, 4, 11, 9, 'Verso y coro', 'Consonante', 'piano, cuerdas, bajo y batería suave', 'Frases largas y melódicas, trato cercano y una declaración clara en el coro.'],
+    'Balada acústica': [62, 86, 'cuatro', 4, 4, 9, 8, 'Verso y coro', 'Asonante', 'voz y guitarra arpegiada', 'Íntima y conversada, con detalles pequeños y pocas palabras.'],
+    'Balada en 6/8': [50, 70, 'seis', 4, 4, 10, 8, 'Con precoro', 'Asonante', 'piano o guitarra en arpegio de seis, bajo, batería y coros', 'Frases que se mecen, con la palabra importante al comienzo de cada grupo de tres.']
+  },
+  'Pop': {
+    'Pop bailable': [116, 128, 'cuatro', 4, 4, 8, 7, 'Con precoro', 'Asonante', 'bombo en cada pulso, bajo sintetizado, palmas y sintetizadores', 'Frases cortas, repetición y un gancho que se entienda a la primera.'],
+    'Pop rock': [104, 136, 'cuatro', 4, 4, 9, 8, 'Con precoro', 'Asonante', 'guitarras eléctricas con poca distorsión, bajo y batería', 'Historia clara en el verso y coro abierto y melódico.'],
+    'Pop latino': [92, 112, 'cuatro', 4, 4, 9, 8, 'Con precoro', 'Asonante', 'guitarra acústica, percusión latina, bajo y teclados', 'Coqueta y cercana, con imágenes del cuerpo, la calle o el mar.'],
+    'Synthpop': [100, 124, 'cuatro', 4, 4, 8, 7, 'Con precoro', 'Asonante', 'sintetizadores, caja de ritmos y bajo sintetizado', 'Imágenes nocturnas y urbanas, tono algo distante.'],
+    'Indie pop': [88, 118, 'cuatro', 4, 4, 9, 8, 'Verso y coro', 'Asonante', 'guitarras con eco, bajo melódico, batería seca y teclado', 'Observaciones cotidianas, un poco de ironía y títulos inesperados.']
+  },
+  'Rock': {
+    'Rock clásico': [108, 138, 'cuatro', 4, 4, 9, 7, 'Verso y coro', 'Asonante', 'dos guitarras eléctricas, bajo, batería y solo de guitarra', 'Actitud, carretera o noche. El coro responde al riff.'],
+    'Rock and roll': [150, 185, 'veloz', 4, 4, 8, 8, 'Verso y coro', 'Consonante', 'guitarra, piano, contrabajo o bajo y batería con swing', 'Juguetona, con rima marcada y ganas de bailar.'],
+    'Punk': [165, 205, 'veloz', 4, 4, 8, 6, 'Verso y coro', 'Consonante', 'guitarra distorsionada en quintas, bajo y batería rápida', 'Directa, frases cortas y coro para gritar en grupo.'],
+    'Rock alternativo': [92, 128, 'cuatro', 4, 4, 9, 7, 'Con precoro', 'Libre', 'guitarras limpias y distorsionadas en contraste, bajo y batería', 'Imágenes sueltas y dudas sin explicar. Verso bajo y coro fuerte.'],
+    'Grunge': [84, 122, 'cuatro', 4, 4, 8, 6, 'Verso y coro', 'Libre', 'guitarra muy distorsionada, bajo grueso y batería cruda', 'Desencanto, frases cortadas y un coro que repite pocas palabras.'],
+    'Rock en español': [104, 136, 'cuatro', 4, 4, 9, 8, 'Con precoro', 'Asonante', 'guitarras eléctricas, bajo melódico, batería y teclado', 'Metáforas con calle, crítica o amor sin dulzura.'],
+    'Folk rock': [88, 122, 'cuatro', 8, 4, 9, 8, 'Verso y coro', 'Asonante', 'guitarra acústica, armónica, bajo y batería ligera', 'Cuenta una historia con personajes y lugares.'],
+    'Blues rock': [76, 116, 'seis', 4, 4, 9, 8, 'Estrofas sin coro', 'Consonante', 'guitarra con riffs, bajo caminante, batería en tresillos y órgano', 'Una queja con humor. El verso deja espacio para que la guitarra conteste.'],
+    'Rock progresivo': [80, 130, 'cuatro', 8, 4, 11, 8, 'Con precoro', 'Libre', 'guitarras, teclados, bajo protagonista y batería con cambios', 'Relato largo o conceptual, con secciones que cambian de ánimo.']
+  }
+};
+const datos = r => { const e = ESTILOS[r.gen]?.[r.est]; return e ? [r.est, e] : GEN[r.gen] ? [r.gen, GEN[r.gen]] : ['Balada', GEN.Balada]; };
 
 const FORMAS = { 'Verso y coro': 'V1 C V2 C P C', 'Con precoro': 'V1 R C V2 R C P C', 'Estrofas sin coro': 'V1 V2 V3', 'AABA': 'V1 V2 P V3', 'Montuno': 'V1 V2 C S C S C' };
 const NOMBRE = { V1: 'Verso 1', V2: 'Verso 2', V3: 'Verso 3', R: 'Precoro', C: 'Coro', P: 'Puente', S: 'Soneo' };
@@ -78,7 +108,7 @@ const RIMAS = { Consonante: { 2: 'AA', 4: 'ABAB', 6: 'ABABCC', 8: 'ABABCDCD' }, 
 
 // Todo lo que se deduce de las respuestas. n: cambios de sílabas hechos por el usuario; va: cuál de las dos vueltas de acordes.
 export function plan(r, k = 'C', n = {}, va = {}) {
-  const gen = GEN[r.gen] ? r.gen : 'Balada', g = GEN[gen], pie = PIE[g[2]], bpm = Math.round(g[0] + (g[1] - g[0]) * ({ Suave: .15, Alta: .85 }[r.energia] ?? .5));
+  const [gen, g] = datos(r), pie = PIE[g[2]], bpm = Math.round(g[0] + (g[1] - g[0]) * ({ Suave: .15, Alta: .85 }[r.energia] ?? .5));
   const forma = !r.forma || r.forma === 'Recomiéndame' ? g[7] : r.forma, tipo = !r.rima || r.rima === 'Recomiéndame' ? g[8] : r.rima;
   let orden = FORMAS[forma].split(' ');
   if (r.dura === 'Corta') orden = { 'Verso y coro': 'V1 C V2 C', 'Con precoro': 'V1 R C V2 C', 'Estrofas sin coro': 'V1 V2', 'AABA': 'V1 P V2', 'Montuno': 'V1 C S C' }[forma].split(' ');
@@ -130,7 +160,7 @@ export function instrucciones(r, pl, ent = ['letra', 'acordes'], nom = c => c, t
     bloque('La escena', [l('Lugar y hora', r.lugar), l('Objetos', r.objetos), l('Sonidos, olores, sensaciones', r.sentidos), l('Lo que está pasando', r.accion), l('Una frase real', r.frase)]),
     bloque('La emoción', [`- Empieza en ${pl.e1.toLowerCase()} y termina en ${pl.e2.toLowerCase()}.`, l('Lo que cambia', r.contra), l('Final', r.final)]),
     bloque('La voz', [l('Quién cuenta', r.narra), l('A quién le habla', r.trato), l('Tiempo', r.tiempo), l('Tono', r.tono), l('Registro de voz', r.registro === 'No sé' ? '' : r.registro), l('Expresiones que deben aparecer', r.propias), l('Lo que no debe aparecer', r.evitar)]),
-    bloque('La música', [`- Género: ${pl.gen}. Compás ${pl.pie.n}, cerca de ${pl.bpm} bpm.`, tono ? `- Tonalidad: ${tono}.` : '', `- Instrumentos: ${pl.g[9]}.`, l('Referencias de ambiente, no para imitar ni citar', r.ref), l('Lo que ya tengo, consérvalo', r.ya)]),
+    bloque('La música', [`- Género: ${pl.gen}. Compás ${pl.pie.n}, cerca de ${pl.bpm} bpm.`, tono ? `- Tonalidad: ${tono}.` : '', `- Instrumentos: ${pl.g[9]}.`, pl.g[10] ? `- Manera de escribir del estilo: ${pl.g[10]}` : '', l('Referencias de ambiente, no para imitar ni citar', r.ref), l('Lo que ya tengo, consérvalo', r.ya)]),
     bloque('Estructura', [`- Orden: ${pl.orden.map(x => pr[x].nombre).join(', ')}.`, ...Object.values(pr).map(seccion), l('Título o gancho', r.titulo), l('Lo que dice el coro', r.coro), l('El giro del puente', r.giro)]),
     bloque('Reglas de oficio', [
       '- Cuenta sílabas métricas: une vocales entre palabras (sinalefa), suma una si el verso termina en aguda y resta una si termina en esdrújula. Se acepta una de diferencia.',
@@ -163,12 +193,12 @@ export const cancionEscrita = (pl, le) => pl.orden.map(id => { const p = pl.part
 // ---------- Pantallas ----------
 export function creaCompositor({ $, C, anota, pinta, nom, largo, clave, toca, nota, para, aviso, guarda, agrega, metodo }) {
   const c = () => C(), pl = () => plan(c().r, clave(), c().n, c().va), lleno = id => { const v = c().r[id]; return Array.isArray(v) ? v.length : !!v?.trim?.(); };
-  const cuantas = () => PASOS.flatMap(p => p[2]).filter(x => lleno(x[0])).length, TOTAL = PASOS.flatMap(p => p[2]).length;
+  const cuantas = () => PASOS.flatMap(p => p[2]).filter(x => x[0] !== 'est' && lleno(x[0])).length, TOTAL = PASOS.flatMap(p => p[2]).length - 1;
   let rel;
   const calla = () => { clearTimeout(rel); document.querySelectorAll('#v-aprender .sil .va').forEach(x => x.classList.remove('va')); };
 
   const chips = (id, ops, v, tipo) => `<div class="chips env" role="group">${ops.map(o => { const on = tipo === 'varias' ? (v || []).includes(o) : v === o; return `<button data-co="op" data-id="${id}" data-v="${esc(o)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${esc(o)}</button>`; }).join('')}</div>`;
-  const campo = ([id, tipo, q, x]) => { const v = c().r[id]; return tipo === 'una' || tipo === 'varias' ? `<fieldset><legend>${esc(q)}${tipo === 'varias' ? ' <small>Puedes elegir varias</small>' : ''}</legend>${chips(id, x, v, tipo)}</fieldset>` : `<label class="preg">${esc(q)}${tipo === 'largo' ? `<textarea rows="4" maxlength="3000" data-cor="${id}" placeholder="${esc(x)}">${esc(v || '')}</textarea>` : `<input maxlength="300" autocomplete="off" data-cor="${id}" placeholder="${esc(x)}" value="${esc(v || '')}">`}</label>`; };
+  const campo = ([id, tipo, q, x]) => { const v = c().r[id]; if (id === 'est') { x = Object.keys(ESTILOS[c().r.gen] || {}); if (!x.length) return ''; q = `¿Qué estilo de ${c().r.gen.toLowerCase()}?`; } return tipo === 'una' || tipo === 'varias' ? `<fieldset><legend>${esc(q)}${tipo === 'varias' ? ' <small>Puedes elegir varias</small>' : ''}</legend>${chips(id, x, v, tipo)}</fieldset>` : `<label class="preg">${esc(q)}${tipo === 'largo' ? `<textarea rows="4" maxlength="3000" data-cor="${id}" placeholder="${esc(x)}">${esc(v || '')}</textarea>` : `<input maxlength="300" autocomplete="off" data-cor="${id}" placeholder="${esc(x)}" value="${esc(v || '')}">`}</label>`; };
 
   const inicio = () => `<h2>Componer una canción</h2><p class="lead">Responde lo que sepas y la app te arma el plan: estructura, sílabas, rima, tempo y acordes. Después eliges si la escribes tú o si llevas las instrucciones a una IA.</p>
 <div class="row"><button class="main" data-co="ir" data-v="0">${cuantas() ? 'Seguir con las preguntas' : 'Empezar'}</button>${cuantas() ? '<button data-co="ver" data-v="plan">Ver mi plan</button><button data-co="nueva">Empezar otra</button>' : ''}</div><p class="note">Son ${PASOS.length} pasos y ninguna pregunta es obligatoria. Lo que respondas se queda en este navegador.</p>
@@ -179,7 +209,7 @@ export function creaCompositor({ $, C, anota, pinta, nom, largo, clave, toca, no
 <div class="row sep">${i ? `<button data-co="ir" data-v="${i - 1}">Atrás</button>` : '<button data-co="ver" data-v="inicio">Atrás</button>'}${i < PASOS.length - 1 ? `<button class="main" data-co="ir" data-v="${i + 1}">Siguiente</button><button data-co="ver" data-v="plan">Ir al plan</button>` : '<button class="main" data-co="ver" data-v="plan">Ver mi plan</button>'}</div>`; };
 
   const tono = p => largo(T.enModo(clave(), p.mi));
-  const verPlan = () => { const p = pl(); return `<h2>${esc(c().r.titulo?.trim() || 'Tu plan')}</h2><p class="lead">${esc(p.gen)}, ${p.bpm} bpm en ${p.pie.n}, ${esc(tono(p))}. Va de ${p.e1.toLowerCase()} a ${p.e2.toLowerCase()}. La letra cantada de corrido dura cerca de ${duracion(p.min)}, sin introducción ni solos.</p>
+  const verPlan = () => { const p = pl(); return `<h2>${esc(c().r.titulo?.trim() || 'Tu plan')}</h2><p class="lead">${esc(p.gen)}, ${p.bpm} bpm en ${p.pie.n}, ${esc(tono(p))}. Va de ${p.e1.toLowerCase()} a ${p.e2.toLowerCase()}. La letra cantada de corrido dura cerca de ${duracion(p.min)}, sin introducción ni solos.${p.g[10] ? ` ${p.g[10]}` : ''}</p>
 ${cuantas() < 6 ? `<p class="hint">Respondiste ${cuantas()} de ${TOTAL}. El plan ya sirve, pero con la idea, la escena y las emociones queda mucho más tuyo.</p>` : ''}
 <div class="duo"><div class="caja"><h2>Sacar el lápiz</h2><p>Escribes tú, verso por verso. La app te dice qué va en cada uno, cuenta las sílabas y revisa la rima.</p><button class="main" data-co="ver" data-v="lapiz">Escribir yo</button></div><div class="caja"><h2>Con ayuda de una IA</h2><p>Copias unas instrucciones hechas con tus respuestas y las pegas en la IA que uses.</p><button class="main" data-co="ver" data-v="ia">Ver instrucciones</button></div></div>
 <h2>Estructura</h2><ol class="orden">${p.orden.map(x => `<li class="o${x[0]}">${p.partes[x].nombre}</li>`).join('')}</ol>
@@ -238,7 +268,7 @@ ${cuantas() < 6 ? `<p class="hint">Respondiste ${cuantas()} de ${TOTAL}. El plan
   const VER = { inicio, preg: pregunta, plan: verPlan, ia, lapiz };
   const HAZ = {
     ir: v => { c().v = 'preg'; c().p = +v; return 1; }, ver: v => { c().v = v; return 1; }, sec: v => { c().s = v; return 1; },
-    op: (v, id) => { const r = c().r, p = PASOS.flatMap(x => x[2]).find(x => x[0] === id); if (p[1] === 'varias') { const a = r[id] || []; r[id] = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; } else r[id] = r[id] === v ? '' : v; if (id === 'gen') c().n = {}; },
+    op: (v, id) => { const r = c().r, p = PASOS.flatMap(x => x[2]).find(x => x[0] === id); if (p[1] === 'varias') { const a = r[id] || []; r[id] = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; } else r[id] = r[id] === v ? '' : v; if (id === 'gen') r.est = ''; if (id === 'gen' || id === 'est') c().n = {}; },
     ent: v => { const e = c().ent; c().ent = e.includes(v) ? e.filter(x => x !== v) : [...e, v]; }, otra: v => { c().va[v] = ((c().va[v] || 0) + 1) % 2; },
     nueva: () => { if (!confirm('¿Borrar las respuestas y los versos de este borrador? Las canciones guardadas no cambian.')) return; Object.assign(c(), nuevo()); return 1; }
   };
