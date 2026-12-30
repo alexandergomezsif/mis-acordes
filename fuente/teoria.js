@@ -37,6 +37,56 @@ export const ESCALAS = {
 };
 export const escala = (id, r) => ESCALAS[id][1].map((s, i) => nota(r, s, ESCALAS[id][2][i]));
 
+// ---------- Tríadas y modos ----------
+const alt = n => [...n.slice(1)].reduce((s, c) => s + (c === '#' ? 1 : -1), 0);
+export const tono = n => mod(pc(n[0]) + alt(n));
+// Escribe notas con una letra cada una y elige el nombre de la raíz que necesite menos alteraciones: Sol# menor y no Lab menor.
+export function deletrea(p, semis, letras) {
+  let mejor;
+  for (const x of [0, -1, 1]) for (const l of LETRAS) {
+    if (mod(pc(l) + x) !== mod(p)) continue;
+    const a = semis.map((s, i) => { const k = LETRAS[(LETRAS.indexOf(l) + letras[i]) % 7], d = mod(p + s - pc(k) + 6) - 6; return [k, d]; }), v = a.reduce((t, [, d]) => t + d * d, 0);
+    if (!mejor || v < mejor.v) mejor = { v, a };
+  }
+  return mejor.a.map(([k, d]) => k + (d > 0 ? '#' : 'b').repeat(Math.abs(d)));
+}
+export const TRIADAS = [['Mayor', [0, 4, 7], '', 'De la raíz a la tercera hay cuatro semitonos. Suena abierta y clara.'], ['Menor', [0, 3, 7], 'm', 'La tercera baja un semitono. Es lo único que cambia frente a la mayor.'], ['Disminuida', [0, 3, 6], '°', 'Menor con la quinta un semitono abajo. Inestable: pide moverse.'], ['Aumentada', [0, 4, 8], '+', 'Mayor con la quinta un semitono arriba. Las tres notas quedan a la misma distancia, por eso el triángulo es parejo.']];
+export const triadaDe = (p, q) => deletrea(p, TRIADAS[q][1], [0, 2, 4]);
+export const GRUPOS = [['3, 2 y 1', [55, 59, 64]], ['4, 3 y 2', [50, 55, 59]], ['5, 4 y 3', [45, 50, 55]], ['6, 5 y 4', [40, 45, 50]]];
+// Las tres posiciones cerradas en un grupo de tres cuerdas: g dice qué nota va en cada una (0 raíz, 1 tercera, 2 quinta) y f, el traste.
+export function posiciones(p, q, cuerdas) {
+  const iv = TRIADAS[q][1];
+  return [0, 1, 2].map(inv => {
+    const g = [0, 1, 2].map(j => (inv + j) % 3); let n = cuerdas[0] + mod(p + iv[inv] - cuerdas[0]);
+    let f = g.map((x, j) => { if (j) n += mod(p + iv[x] - n) || 12; return n - cuerdas[j]; });
+    while (Math.min(...f) < 0) f = f.map(x => x + 12); while (Math.min(...f) >= 12) f = f.map(x => x - 12);
+    return { inv, g, f };
+  }).sort((a, b) => Math.min(...a.f) - Math.min(...b.f));
+}
+// Séptimas: la tríada y una tercera más encima.
+export const SEPTIMAS = [['Mayor 7', [0, 4, 7, 11], 'maj7', 'Tríada mayor con la 7.ª a un semitono de la raíz. Suena suave y soñadora.'], ['Dominante', [0, 4, 7, 10], '7', 'Tríada mayor con la 7.ª menor. Tiene tensión y pide volver a la casa. Es la del blues.'], ['Menor 7', [0, 3, 7, 10], 'm7', 'Tríada menor con la 7.ª menor. Cálida y tranquila, menos triste que la menor sola.'], ['Semidisminuida', [0, 3, 6, 10], 'm7b5', 'Tríada disminuida con la 7.ª menor. Inestable; en tonalidad menor prepara el V.'], ['Disminuida 7', [0, 3, 6, 9], '°7', 'Terceras menores apiladas. Muy tensa: sirve de paso entre dos acordes.']];
+export const septimaDe = (p, q) => deletrea(p, SEPTIMAS[q][1], [0, 2, 4, 6]);
+// Cuatro posiciones en las cuerdas 4 a 1. Van abiertas (la segunda voz baja una octava) porque así caben en la mano.
+export const CUATRO = [50, 55, 59, 64];
+export function posiciones7(p, q) {
+  const iv = SEPTIMAS[q][1];
+  return [[0, 2, 3, 1], [1, 3, 0, 2], [2, 0, 1, 3], [3, 1, 2, 0]].map(g => {
+    let n = CUATRO[0] + mod(p + iv[g[0]] - CUATRO[0]), f = g.map((x, j) => { if (j) n += mod(p + iv[x] - n) || 12; return n - CUATRO[j]; });
+    while (Math.min(...f) < 0) f = f.map(x => x + 12); while (Math.min(...f) >= 12) f = f.map(x => x - 12);
+    return { inv: g[0], g, f };
+  }).sort((a, b) => Math.min(...a.f) - Math.min(...b.f));
+}
+// Las siete séptimas de una tonalidad mayor: [grado, raíz, tipo].
+export const familia7 = r => escala('mayor', r).map((n, i) => ({ g: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viim7b5'][i], n, q: [0, 2, 2, 0, 1, 2, 3][i] }));
+
+// Los siete modos en el orden de los grados. car: posición de la nota que le da su color.
+export const MODOS = [['mayor', 'Jónico', 6], ['dorico', 'Dórico', 5], ['frigio', 'Frigio', 1], ['lidio', 'Lidio', 3], ['mixolidio', 'Mixolidio', 6], ['menor', 'Eólico', 5], ['locrio', 'Locrio', 4]];
+// misma: true, los siete salen de una escala mayor (Do jónico, Re dórico…); false, los siete parten de la misma nota.
+export function modoDe(i, r, misma) {
+  const e = escala('mayor', r), s = ESCALAS[MODOS[i][0]][1];
+  return { s, n: misma ? [...e.slice(i), ...e.slice(0, i)] : deletrea(pc(r), s, [0, 1, 2, 3, 4, 5, 6]) };
+}
+
 // ---------- Análisis de una canción ----------
 const triada = q => { const { t } = intervalos(q); return t.includes(3) && !t.includes(4) ? t.includes(6) && !t.includes(7) ? '°' : 'm' : t.includes(4) && !t.includes(3) ? t.includes(8) && !t.includes(7) ? '+' : '' : null; };
 const PROPIOS = { 0: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'], 1: ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'] };
